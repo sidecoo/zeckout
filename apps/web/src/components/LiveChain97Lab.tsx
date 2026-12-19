@@ -1,0 +1,524 @@
+import { useState } from 'react';
+import { encodeFunctionData, type Address, type Hex } from 'viem';
+import {
+  callLivePaymentVerifier,
+  fetchLiveOrderSnapshot,
+  fetchLiveRelayTip,
+  flipHexByte,
+  ORDERS_LIVE_ABI,
+  rawEthCall,
+  RELAY_ABI,
+  type LiveOrderSnapshot,
+  type LiveRelayTip,
+} from '../lib/bscLive.js';
+import { LockAlertIcon, ShieldCheckIcon } from './Icons.js';
+
+export interface LiveChain97Fixture {
+  relayAddress: Address;
+  maskedVerifierAddress: Address;
+  plainVerifierAddress: Address;
+  ordersAddress: Address;
+  risc0VerifierAddress: Address;
+  openerAddress: Address;
+  /** Real Order #1: Settled(PaymentProven) on Chain 97 via real NU8 Groth16 proof */
+  settledOrderId: Hex;
+  settledJournalHex: Hex;
+  settledSealHex: Hex;
+  /** Real Order #2: Proven and intentionally left Pending on Chain 97 for live refund() attack */
+  pendingOrderId: Hex;
+  /** Real Order #3: Open empty order on Chain 97 for cross-order proof replay attack */
+  openOrderId: Hex;
+  /** Real next Zcash NU8 Testnet block header (1487 bytes) immediately following live relay tip */
+  nextValidHeaderHex: Hex;
+  nextValidHeaderHeight: number;
+}
+
+interface ProbeOutcome {
+  status: 'idle' | 'running' | 'pass' | 'error';
+  headline: string;
+  detail: string;
+  rpcUrl?: string;
+  latencyMs?: number;
+}
+
+const STATUS_LABEL = ['None', 'Open', 'Pending', 'Settled', 'Refunded'] as const;
+const KIND_LABEL = ['None', 'ReceiverReleased', 'PaymentProven'] as const;
+
+const COMPARISON_ROWS = [
+  {
+    feature: 'Zcash PoW / Equihash (200,9) verified on BSC',
+    zeckout: 'Yes — ZcashHeaderRelay + BLAKE2b precompile (0x09)',
+    htlcPool: 'No — relies on off-chain hash preimage only',
+    custodial: 'No — trusted bridge multisig / oracle',
+  },
+  {
+    feature: 'Shielded ZEC (NU8 Ironwood) proven on BSC',
+    zeckout: 'Yes — RISC Zero 3.1.0 Groth16 zkVM verifies note & Merkle inclusion',
+    htlcPool: 'No — Zcash leg uses transparent P2SH (t2/t3) HTLC',
+    custodial: 'No — off-chain balance attestation',
+  },
+  {
+    feature: 'Zero transparent Zcash address required',
+    zeckout: 'Yes — Orchard-only ZIP 316 UA + per-order UIVK',
+    htlcPool: 'No — transparent script hash visible on Zcash chain',
+    custodial: 'No — exchange deposit address / operator mapping',
+  },
+  {
+    feature: 'If merchant server / watcher shuts down',
+    zeckout: 'Buyer force-settles via prove() -> finalize() using UIVK',
+    htlcPool: 'Refund after timelock (no delivery if counterparty stalls)',
+    custodial: 'Funds frozen until operator returns',
+  },
+  {
+    feature: 'Verifier admin / pause / upgrade key',
+    zeckout: 'Zero — immutable ownerless RiscZeroGroth16Verifier 3.1.0 (0xe71e6620)',
+    htlcPool: 'Often upgradeable / operator-controlled pool parameters',
+    custodial: 'Custodian multisig holds upgrade & mint keys',
+  },
+] as const;
+
+export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
+  const [tip, setTip] = useState<LiveRelayTip | null>(null);
+  const [settledSnap, setSettledSnap] = useState<LiveOrderSnapshot | null>(null);
+  const [pendingSnap, setPendingSnap] = useState<LiveOrderSnapshot | null>(null);
+  const [openSnap, setOpenSnap] = useState<LiveOrderSnapshot | null>(null);
+  const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
+
+  const [probes, setProbes] = useState<Record<string, ProbeOutcome>>({});
+
+  function setProbe(id: string, outcome: ProbeOutcome) {
+    setProbes((prev) => ({ ...prev, [id]: outcome }));
+  }
+
+  async function refreshLiveState() {
+    setLoadingTelemetry(true);
+    setTelemetryError(null);
+    try {
+      const [t, s1, s2, s3] = await Promise.all([
+        fetchLiveRelayTip(fixture.relayAddress),
+        fetchLiveOrderSnapshot(fixture.ordersAddress, fixture.settledOrderId),
+        fetchLiveOrderSnapshot(fixture.ordersAddress, fixture.pendingOrderId),
+        fetchLiveOrderSnapshot(fixture.ordersAddress, fixture.openOrderId),
+      ]);
+      setTip(t);
+      setSettledSnap(s1);
+      setPendingSnap(s2);
+      setOpenSnap(s3);
+    } catch (err) {
+      setTelemetryError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingTelemetry(false);
+    }
+  }
+
+  async function runLayer1Equihash() {
+    setProbe('L1', { status: 'running', headline: 'Calling ZcashHeaderRelay.submitHeader via eth_call…', detail: '' });
+    try {
+      const validCall = encodeFunctionData({
+        abi: RELAY_ABI,
+        functionName: 'submitHeader',
+        args: [fixture.nextValidHeaderHex],
+      });
+      const tamperedHeader = flipHexByte(fixture.nextValidHeaderHex, 145);
+      const badCall = encodeFunctionData({
+        abi: RELAY_ABI,
+        functionName: 'submitHeader',
+        args: [tamperedHeader],
+      });
+      const [goodRes, badRes] = await Promise.all([
+        rawEthCall({ to: fixture.relayAddress, data: validCall }),
+        rawEthCall({ to: fixture.relayAddress, data: badCall }),
+      ]);
+      const goodAccepted = goodRes.ok || goodRes.revertSelector === '0x008c2566';
+      const badRejectedPoW =
+        !badRes.ok &&
+        (badRes.revertSelector === '0xb132f215' || badRes.revertSelector === '0x93438daa');
+      setProbe('L1', {
+        status: goodAccepted && badRejectedPoW ? 'pass' : 'error',
+        headline:
+          goodAccepted && badRejectedPoW
+            ? `PASS · Real NU8 #${fixture.nextValidHeaderHeight} accepted · 1-bit tamper REVERTED (${badRes.revertSelector})`
+            : 'Unexpected relay response',
+        detail: `Valid header: ${
+          goodRes.ok ? 'ACCEPTED (Equihash 200,9 + BLAKE2b 0x09 valid)' : goodRes.revertLabel
+        } | Flipped 1 bit: ${badRes.ok ? 'UNEXPECTEDLY ACCEPTED' : badRes.revertLabel}`,
+        rpcUrl: badRes.rpcUrl,
+        latencyMs: goodRes.latencyMs + badRes.latencyMs,
+      });
+    } catch (err) {
+      setProbe('L1', {
+        status: 'error',
+        headline: 'RPC error',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  async function runLayer2FakeAnchor() {
+    setProbe('L2', { status: 'running', headline: 'Calling ZcashMaskedPaymentVerifier.verify with fake anchor…', detail: '' });
+    try {
+      // Journal v2 ABI layout (6 x 32-byte words = 192 bytes):
+      // [0..31] version=2 | [32..63] branchId | [64..95] anchor | [96..127] paymentRef | [128..159] commitment | [160..191] maskedAmount
+      const fakeAnchorJournal = flipHexByte(fixture.settledJournalHex, 70);
+      const res = await callLivePaymentVerifier(
+        fixture.maskedVerifierAddress,
+        true,
+        fakeAnchorJournal,
+        fixture.settledSealHex,
+      );
+      if (!res.ok && res.revertSelector === '0xd2851c65') {
+        setProbe('L2', {
+          status: 'pass',
+          headline: `BLOCKED ON-CHAIN · ${res.revertLabel}`,
+          detail: 'Modifying 1 byte of the Zcash anchor hash reverted with exact AnchorNotInBestChain (0xd2851c65).',
+          rpcUrl: res.rpcUrl,
+          latencyMs: res.latencyMs,
+        });
+      } else {
+        setProbe('L2', {
+          status: 'error',
+          headline: res.ok ? 'Unexpected success' : `Unexpected revert (${res.revertLabel})`,
+          detail: 'Expected exact AnchorNotInBestChain(bytes32) selector 0xd2851c65.',
+          rpcUrl: res.ok ? res.decoded.rpcUrl : res.rpcUrl,
+          latencyMs: res.ok ? res.decoded.latencyMs : res.latencyMs,
+        });
+      }
+    } catch (err) {
+      setProbe('L2', { status: 'error', headline: 'RPC error', detail: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  async function runLayer3JournalTamper() {
+    setProbe('L3', { status: 'running', headline: 'Testing valid Groth16 proof vs 1-bit journal tamper…', detail: '' });
+    try {
+      // Flip 1 bit in maskedAmount word (offset 188) while keeping anchor in bestChain
+      const tamperedJournal = flipHexByte(fixture.settledJournalHex, 188);
+      const [validRes, badRes] = await Promise.all([
+        callLivePaymentVerifier(
+          fixture.maskedVerifierAddress,
+          true,
+          fixture.settledJournalHex,
+          fixture.settledSealHex,
+        ),
+        callLivePaymentVerifier(
+          fixture.maskedVerifierAddress,
+          true,
+          tamperedJournal,
+          fixture.settledSealHex,
+        ),
+      ]);
+      if (validRes.ok && !badRes.ok && badRes.revertSelector === '0x439cc0cd') {
+        setProbe('L3', {
+          status: 'pass',
+          headline: `PASS · Valid NU8 Groth16 verified (branch 0x${validRes.decoded.branchId.toString(16)}) · Tamper REVERTED (0x439cc0cd)`,
+          detail: `Valid proof returned anchorWork=${validRes.decoded.anchorWork.toString()} · 1-bit journal flip reverted: ${badRes.revertLabel}`,
+          rpcUrl: badRes.rpcUrl,
+          latencyMs: validRes.decoded.latencyMs + badRes.latencyMs,
+        });
+      } else {
+        setProbe('L3', {
+          status: 'error',
+          headline: 'Unexpected verifier output',
+          detail: `Expected exact VerificationFailed() 0x439cc0cd. Got valid=${validRes.ok ? 'OK' : validRes.revertLabel} · tampered=${badRes.ok ? 'OK' : badRes.revertLabel}`,
+        });
+      }
+    } catch (err) {
+      setProbe('L3', { status: 'error', headline: 'RPC error', detail: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  async function runLayer4CrossOrderReplay() {
+    setProbe('L4', { status: 'running', headline: 'Replaying Order #1 valid Groth16 proof into Open Order #3…', detail: '' });
+    try {
+      const data = encodeFunctionData({
+        abi: ORDERS_LIVE_ABI,
+        functionName: 'prove',
+        args: [fixture.openOrderId, fixture.settledJournalHex, fixture.settledSealHex],
+      });
+      const res = await rawEthCall({ to: fixture.ordersAddress, data });
+      if (!res.ok && res.revertSelector === '0x0a85dcc5') {
+        setProbe('L4', {
+          status: 'pass',
+          headline: `BLOCKED ON-CHAIN · ${res.revertLabel}`,
+          detail: 'Order #1’s valid Groth16 receipt reverted with exact ReferenceMismatch (0x0a85dcc5) against Open masked Order #3.',
+          rpcUrl: res.rpcUrl,
+          latencyMs: res.latencyMs,
+        });
+      } else {
+        setProbe('L4', {
+          status: 'error',
+          headline: res.ok ? 'Unexpected success' : `Unexpected revert (${res.revertLabel})`,
+          detail: 'Expected exact ReferenceMismatch(bytes32) selector 0x0a85dcc5.',
+        });
+      }
+    } catch (err) {
+      setProbe('L4', { status: 'error', headline: 'RPC error', detail: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  async function runLayer5MerchantRefundAttack() {
+    setProbe('L5', { status: 'running', headline: 'Checking live Order #2 status & simulating merchant refund()…', detail: '' });
+    try {
+      const snap = await fetchLiveOrderSnapshot(fixture.ordersAddress, fixture.pendingOrderId);
+      setPendingSnap(snap);
+      const data = encodeFunctionData({
+        abi: ORDERS_LIVE_ABI,
+        functionName: 'refund',
+        args: [fixture.pendingOrderId],
+      });
+      const res = await rawEthCall({
+        to: fixture.ordersAddress,
+        from: fixture.openerAddress,
+        data,
+      });
+      if (snap.status === 2 && !res.ok && res.revertSelector === '0x8d4c50e5') {
+        setProbe('L5', {
+          status: 'pass',
+          headline: `BLOCKED ON-CHAIN · ${res.revertLabel}`,
+          detail: 'Order #2 is live Pending (status=2); seller refund() reverted with exact SettlementIsPending (0x8d4c50e5).',
+          rpcUrl: res.rpcUrl,
+          latencyMs: snap.latencyMs + res.latencyMs,
+        });
+      } else if (snap.status === 1 && !res.ok && res.revertSelector === '0x93f7f198') {
+        setProbe('L5', {
+          status: 'error',
+          headline: `Order #2 is currently Open (not yet Pending) · reverted ${res.revertLabel}`,
+          detail: 'Seller refund() is currently blocked by ProofWindowOpen (0x93f7f198) because Order #2’s prove() tx has not landed yet; SettlementIsPending (0x8d4c50e5) requires status=Pending.',
+          rpcUrl: res.rpcUrl,
+          latencyMs: snap.latencyMs + res.latencyMs,
+        });
+      } else {
+        setProbe('L5', {
+          status: 'error',
+          headline: res.ok ? 'Unexpected success' : `Unexpected state/revert (${res.revertLabel})`,
+          detail: `Live status=${STATUS_LABEL[snap.status] ?? snap.status}; expected status=Pending and SettlementIsPending (0x8d4c50e5).`,
+        });
+      }
+    } catch (err) {
+      setProbe('L5', { status: 'error', headline: 'RPC error', detail: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  async function runAllFiveLayers() {
+    await Promise.all([
+      refreshLiveState(),
+      runLayer1Equihash(),
+      runLayer2FakeAnchor(),
+      runLayer3JournalTamper(),
+      runLayer4CrossOrderReplay(),
+      runLayer5MerchantRefundAttack(),
+    ]);
+  }
+
+  const probeRows = [
+    {
+      id: 'L1',
+      layer: 'Layer 1 · Zcash Equihash (200,9) PoW',
+      desc: `Calls ZcashHeaderRelay.submitHeader(#${fixture.nextValidHeaderHeight}) vs 1-bit flipped header via BLAKE2b precompile 0x09.`,
+      run: runLayer1Equihash,
+    },
+    {
+      id: 'L2',
+      layer: 'Layer 2 · Relay Best-Chain Anchor Check',
+      desc: 'Flips 1 byte of the 32-byte Zcash block anchor inside the real NU8 journal -> AnchorNotInBestChain.',
+      run: runLayer2FakeAnchor,
+    },
+    {
+      id: 'L3',
+      layer: 'Layer 3 · RISC Zero 3.1.0 Groth16 Proof',
+      desc: 'Verifies the real NU8 shielded Ironwood seal on-chain, then flips 1 bit in journal -> VerificationFailed (0x439cc0cd).',
+      run: runLayer3JournalTamper,
+    },
+    {
+      id: 'L4',
+      layer: 'Layer 4 · Cross-Order Replay Defense',
+      desc: 'Submits Order #1’s valid Groth16 proof into live Open Order #3 -> ReferenceMismatch (0x0a85dcc5).',
+      run: runLayer4CrossOrderReplay,
+    },
+    {
+      id: 'L5',
+      layer: 'Layer 5 · Adversarial Seller Refund Lock',
+      desc: 'Simulates opener calling refund() on live Pending Order #2 after prove() -> SettlementIsPending (0x8d4c50e5).',
+      run: runLayer5MerchantRefundAttack,
+    },
+  ] as const;
+
+  return (
+    <div style={{ marginTop: '2rem' }} data-testid="live-chain97-lab">
+      <div className="section-head" style={{ marginBottom: '1rem' }}>
+        <div>
+          <span className="section-kicker">
+            Live BSC Testnet (Chain 97) · 5-Layer Cryptographic Attack Lab · Read-Only eth_call
+          </span>
+          <h3 className="section-title" style={{ fontSize: '1.35rem', marginTop: '0.2rem' }}>
+            Verify All 5 Cryptographic Layers Directly Against Chain 97 (Zero Wallet Needed)
+          </h3>
+          <p className="section-desc" style={{ margin: '0.35rem 0 0', fontSize: '0.86rem' }}>
+            Every button below sends real JSON-RPC <code>eth_call</code> requests to the deployed
+            Sourcify-verified BSC Testnet contracts (real state, real Equihash + RISC Zero 3.1.0
+            Groth16 pairing, zero private keys).
+          </p>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <button
+            type="button"
+            className="btn btn--amber"
+            data-testid="run-all-5-layers-btn"
+            onClick={() => void runAllFiveLayers()}
+          >
+            <ShieldCheckIcon size={15} /> Run All 5 Live Chain-97 Checks
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost-dark"
+            data-testid="refresh-live-chain97-btn"
+            disabled={loadingTelemetry}
+            onClick={() => void refreshLiveState()}
+          >
+            {loadingTelemetry ? 'Querying Chain 97…' : 'Read Live Contract State'}
+          </button>
+        </div>
+      </div>
+
+      {telemetryError && (
+        <div className="refund-revert-banner" role="alert" style={{ marginBottom: '0.9rem' }}>
+          RPC Read Error: {telemetryError}
+        </div>
+      )}
+
+      {/* Live On-Chain Telemetry Strip */}
+      <div className="scorecard-grid" style={{ marginBottom: '1rem' }}>
+        <div className="telemetry-cell">
+          <span className="telemetry-cell__label">ZcashHeaderRelay.bestChainTip()</span>
+          <span className="telemetry-cell__value telemetry-cell__value--amber">
+            {tip ? `#${tip.height.toString()}` : 'Click Read / Run All'}
+          </span>
+          <span className="telemetry-cell__sub">
+            {tip
+              ? `work ${tip.chainWork.toString()} · ${tip.latencyMs}ms via RPC`
+              : `Relay ${fixture.relayAddress.slice(0, 10)}…`}
+          </span>
+        </div>
+        <div className="telemetry-cell">
+          <span className="telemetry-cell__label">Exhibit Order #1 (ProofOnly · Masked M)</span>
+          <span className="telemetry-cell__value telemetry-cell__value--jade">
+            {settledSnap
+              ? `${STATUS_LABEL[settledSnap.status] ?? settledSnap.status}(${KIND_LABEL[settledSnap.settlementKind] ?? settledSnap.settlementKind})`
+              : 'Settled(PaymentProven)'}
+          </span>
+          <span className="telemetry-cell__sub">
+            {settledSnap
+              ? `Live Chain-97 status verified (${settledSnap.latencyMs}ms)`
+              : `orderId ${fixture.settledOrderId.slice(0, 14)}…`}
+          </span>
+        </div>
+        <div className="telemetry-cell">
+          <span className="telemetry-cell__label">Exhibit Order #2 &amp; Order #3 (Live State)</span>
+          <span className="telemetry-cell__value">
+            {pendingSnap && openSnap
+              ? `#2 ${STATUS_LABEL[pendingSnap.status]} · #3 ${STATUS_LABEL[openSnap.status]}`
+              : 'Click Read / Run All'}
+          </span>
+          <span className="telemetry-cell__sub">
+            Live targets for Layer 4 replay (#3 Open) &amp; Layer 5 refund lock (#2)
+          </span>
+        </div>
+      </div>
+
+      {/* 5 Interactive Layer Cards */}
+      <div style={{ display: 'grid', gap: '0.65rem', marginBottom: '1.5rem' }}>
+        {probeRows.map((row) => {
+          const out = probes[row.id];
+          return (
+            <div
+              key={row.id}
+              className="telemetry-cell"
+              style={{ display: 'grid', gap: '0.45rem' }}
+              data-testid={`live-probe-${row.id}`}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.6rem',
+                }}
+              >
+                <div>
+                  <strong style={{ fontSize: '0.9rem', display: 'block' }}>{row.layer}</strong>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--obsidian-muted)' }}>{row.desc}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--ghost-dark"
+                  data-testid={`run-probe-${row.id}`}
+                  disabled={out?.status === 'running'}
+                  onClick={() => void row.run()}
+                >
+                  <LockAlertIcon size={14} />{' '}
+                  {out?.status === 'running' ? 'Calling RPC…' : `Test ${row.id} Live`}
+                </button>
+              </div>
+              {out && out.status !== 'idle' && (
+                <div
+                  style={{
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '6px',
+                    fontSize: '0.78rem',
+                    background:
+                      out.status === 'pass'
+                        ? 'rgba(16, 185, 129, 0.12)'
+                        : out.status === 'error'
+                          ? 'rgba(239, 68, 68, 0.14)'
+                          : 'rgba(244, 183, 40, 0.10)',
+                    border:
+                      out.status === 'pass'
+                        ? '1px solid rgba(16, 185, 129, 0.45)'
+                        : out.status === 'error'
+                          ? '1px solid rgba(239, 68, 68, 0.45)'
+                          : '1px solid rgba(244, 183, 40, 0.35)',
+                  }}
+                >
+                  <strong style={{ display: 'block', marginBottom: '0.18rem' }}>{out.headline}</strong>
+                  {out.detail && <div style={{ color: 'var(--obsidian-muted)' }}>{out.detail}</div>}
+                  {out.rpcUrl && (
+                    <div className="mono" style={{ fontSize: '0.7rem', marginTop: '0.2rem', opacity: 0.8 }}>
+                      eth_call · {out.rpcUrl} · {out.latencyMs}ms
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Side-by-Side Comparison: What Is Verified on BSC? */}
+      <div className="table-wrapper" data-testid="bsc-verification-comparison">
+        <table className="data-table">
+          <caption>What Is Actually Verified on BNB Chain? Architecture Comparison</caption>
+          <thead>
+            <tr>
+              <th scope="col">Cryptographic Property</th>
+              <th scope="col">Zeckout v2 (Native Zcash PoW + NU8 Shielded ZK)</th>
+              <th scope="col">Transparent HTLC + BSC Privacy Pool</th>
+              <th scope="col">Custodial Bridge / Oracle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARISON_ROWS.map((r) => (
+              <tr key={r.feature}>
+                <th scope="row">{r.feature}</th>
+                <td style={{ color: 'var(--jade-bright, #6ee7b7)' }}>{r.zeckout}</td>
+                <td>{r.htlcPool}</td>
+                <td>{r.custodial}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

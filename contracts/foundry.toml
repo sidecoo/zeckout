@@ -13,11 +13,12 @@ auto_detect_remappings = false
 remappings = [
     "forge-std/=lib/forge-std/src/",
     "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+    "openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
 ]
 fs_permissions = [
     { access = "read", path = "./config" },
+    { access = "read", path = "./test/fixtures" },
     { access = "read", path = "../research/day1" },
-    { access = "read", path = "../../vendor/seam/contracts/test/examples/fixtures" },
 ]
 
 [profile.default.fuzz]

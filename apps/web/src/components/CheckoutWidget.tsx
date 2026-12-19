@@ -22,6 +22,7 @@ import {
   type TamperScenario,
 } from '../data/catalog.js';
 import { CopyIcon, LockAlertIcon, ShieldCheckIcon } from './Icons.js';
+import { buildVerifyPageUrl, triggerReceiptDownload } from '../lib/receipt.js';
 
 export interface CheckoutWidgetProps {
   productId?: string;
@@ -370,7 +371,7 @@ export function CheckoutWidget({
             activeBundle.onChain.receiverCommitment,
             12,
             8,
-          )} (demo test-vector deriver; production uses WASM orchard Pallas)`
+          )} (real orchard 0.17 Rust/WASM Pallas curve)`
         : 'Verification failed or pending',
     },
     {
@@ -595,6 +596,28 @@ export function CheckoutWidget({
             </div>
           )}
 
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <a
+              href={buildVerifyPageUrl(activeBundle.payload)}
+              target="_blank"
+              rel="noreferrer"
+              className="zk-secondary-btn"
+              data-testid="verify-external-link"
+              style={{ textDecoration: 'none', textAlign: 'center', flex: '1 1 180px' }}
+            >
+              Verify Independently on verify.html ↗
+            </a>
+            <button
+              type="button"
+              className="zk-secondary-btn"
+              data-testid="download-receipt-btn"
+              style={{ flex: '1 1 180px' }}
+              onClick={() => triggerReceiptDownload(activeBundle.payload)}
+            >
+              Save .zeckout-receipt.json
+            </button>
+          </div>
+
           <button
             type="button"
             className="zk-secondary-btn"
@@ -619,22 +642,39 @@ export function CheckoutWidget({
                 <div className="zk-uri-text" data-testid="zip321-uri">
                   {zip321Uri}
                 </div>
-                <button
-                  type="button"
-                  className="zk-secondary-btn"
-                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
-                  onClick={() => void handleCopyUri()}
-                >
-                  <CopyIcon size={13} />
-                  {copiedUri ? 'Copied ZIP 321 URI' : 'Copy ZIP 321 URI'}
-                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                  <a
+                    href={zip321Uri}
+                    className="zk-secondary-btn"
+                    style={{ textDecoration: 'none', textAlign: 'center', flex: '1 1 130px' }}
+                  >
+                    Open Wallet URI
+                  </a>
+                  <button
+                    type="button"
+                    className="zk-secondary-btn"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.4rem',
+                      flex: '1 1 130px',
+                    }}
+                    onClick={() => void handleCopyUri()}
+                  >
+                    <CopyIcon size={13} />
+                    {copiedUri ? 'Copied ZIP 321 URI' : 'Copy ZIP 321 URI'}
+                  </button>
+                </div>
               </div>
             </div>
           )}
 
           <p className="zk-warning">
-            Single shielded note required; excess overpayment stays with the opener. Per SPEC G19,
-            deadline hints inside ZIP 321 labels are informational only and not enforced by wallets.
+            Single shielded note required; excess overpayment stays with the opener. Save your{' '}
+            <code>.zeckout-receipt.json</code> (contains per-order UIVK + salt) before paying: if
+            the merchant vanishes, run <code>seam prove</code> on an NVIDIA GPU (CUDA) or delegated
+            prover to force-settle on BSC. Per SPEC G19, ZIP 321 deadline labels are hints only.
           </p>
         </div>
       </div>

@@ -10,9 +10,9 @@ import { CopyIcon } from './Icons.js';
 const EIGHT_LINE_EMBED_SNIPPET = `<script type="module" src="./zeckout-element.js"></script>
 <zeckout-checkout
   product-id="bep20-quota"
-  mode="OpenerTrusted"
+  mode="PayerEnforceable"
   data-chain-id="97"
-  data-contract="0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF"
+  data-contract="0x3b25cDec0D652923921B34a9D5Cc261955f2B56b"
   data-zcash-network="testnet"
 ></zeckout-checkout>`;
 
@@ -100,7 +100,7 @@ export function EmbedAndEvidence() {
                   {MEASURED_BENCHMARKS.foundryLocalTests}/{MEASURED_BENCHMARKS.foundryLocalTests}
                 </span>
                 <span className="telemetry-cell__sub">
-                  23 unit + 1 inv suite (4 invariants) = 24 local (+ 4 fork = 28)
+                  23 unit + 1 inv suite (4 invariants) = 24 local (+ {MEASURED_BENCHMARKS.foundryBscForkTests} fork = {MEASURED_BENCHMARKS.foundryTotalTests})
                 </span>
               </div>
               <div className="telemetry-cell">
@@ -116,7 +116,7 @@ export function EmbedAndEvidence() {
                   {MEASURED_BENCHMARKS.sdkTests} + {MEASURED_BENCHMARKS.watcherTests}
                 </span>
                 <span className="telemetry-cell__sub">
-                  18 @zeckout/sdk · 8 @zeckout/watcher
+                  {MEASURED_BENCHMARKS.sdkTests} @zeckout/sdk (WASM UIVK) · {MEASURED_BENCHMARKS.watcherTests} @zeckout/watcher (Seam CLI)
                 </span>
               </div>
             </div>
@@ -154,18 +154,17 @@ export function EmbedAndEvidence() {
                 Live BSC Testnet (Chain 97) Deployments &amp; Smoke Transactions
               </p>
               <p className="section-desc" style={{ margin: 0, fontSize: '0.86rem' }}>
-                Deployed on BNB Smart Chain Testnet (chainId 97). All 5 Solidity contracts are
-                verified on Sourcify (<code>exact_match</code>). On live Chain 97 today,{' '}
-                <code>OpenerTrusted</code> release is live and active; the{' '}
-                <code>PayerEnforceable</code> / <code>ProofOnly</code> ZK proof path is{' '}
-                <strong>Inactive on Chain-97</strong> (pre-NU8 placeholder <code>imageId</code> +
-                standalone retired v3.0.0 verifier; full <code>PayerEnforceable</code> settlement
-                verified in local Foundry/fork tests; mainnet/production requires Seam NU8 guest{' '}
-                <code>imageId</code> + RISC Zero 3.1.0 <code>RiscZeroVerifierRouter</code> with
-                emergency stop).
+                Deployed on BNB Smart Chain Testnet (chainId 97). All 6/6 Solidity contracts —
+                including the unmodified ownerless RISC Zero v3.1.0 Groth16 verifier (
+                <code>selector 0xe71e6620</code>) — are verified on Sourcify. All three modes (
+                <code>PayerEnforceable</code>, <code>ProofOnly</code>, <code>OpenerTrusted</code>)
+                are <strong>LIVE &amp; ACTIVE on Chain 97</strong>: live Order #1 (<code>ProofOnly</code>,
+                masked amount <code>M</code>) settled trustlessly via a real Zcash NU8 shielded
+                Ironwood payment (<code>0.003 TAZ</code>, block <code>#4,762,302</code>) and an
+                RTX 3060 Ti RISC Zero 3.1.0 Groth16 proof (<code>Settled(PaymentProven)</code>).
               </p>
             </div>
-            <span className="badge badge--jade">6 Live Contracts · 5/5 Sourcify exact_match</span>
+            <span className="badge badge--jade">6/6 Contracts Sourcify Verified · NU8 ZK Live</span>
           </div>
 
           <div

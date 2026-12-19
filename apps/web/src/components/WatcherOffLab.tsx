@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { MEASURED_BENCHMARKS } from '../data/projectData.js';
+import { LIVE_CHAIN97_FIXTURE } from '../data/liveChain97Fixture.js';
 import { BoltIcon, LockAlertIcon, PowerOffIcon, ShieldCheckIcon } from './Icons.js';
+import { LiveChain97Lab } from './LiveChain97Lab.js';
 
 type WatcherMode = 'online' | 'killed';
 type ContractState = 'Open' | 'Pending' | 'Settled(ReceiverReleased)' | 'Settled(PaymentProven)';
@@ -79,7 +81,7 @@ const KILLED_STEPS: readonly LabStep[] = [
     detail:
       'Using only the per-order UIVK (no seller cooperation), the buyer trial-decrypts the Ironwood note, generates a RISC Zero Groth16 proof, and calls prove(orderId, journal, seal). Order moves to Pending — both seller refund() and release() are now locked!',
     call: 'ZeckoutOrders.prove(orderId, journal, seal) -> RiscZeroGroth16Verifier.verify()',
-    gasNote: '237,811 gas (pre-NU8 BSC fork)',
+    gasNote: '349,890 gas (live NU8 Chain 97)',
   },
   {
     id: 'finalize',
@@ -88,7 +90,7 @@ const KILLED_STEPS: readonly LabStep[] = [
     detail:
       'Once anchor work and finality depth (or stallGrace) pass, anyone calls finalize(). Escrow transfers 250 tUSDC to the fixed payee.',
     call: 'ZeckoutOrders.finalize(orderId) -> Settled(PaymentProven)',
-    gasNote: '40,391 avg gas',
+    gasNote: '91,475 gas (live NU8 Chain 97)',
   },
 ];
 
@@ -277,11 +279,11 @@ export function WatcherOffLab() {
 
             <div className="gas-strip" aria-label="Measured BSC Testnet gas benchmarks">
               <div className="telemetry-cell">
-                <span className="telemetry-cell__label">RISC Zero Groth16</span>
+                <span className="telemetry-cell__label">Live NU8 prove()</span>
                 <span className="telemetry-cell__value telemetry-cell__value--amber">
-                  {MEASURED_BENCHMARKS.bscGroth16VerifierGas.toLocaleString()} gas
+                  {MEASURED_BENCHMARKS.bscLiveProveGas.toLocaleString()} gas
                 </span>
-                <span className="telemetry-cell__sub">Pre-NU8 Seam fixture · BSC fork</span>
+                <span className="telemetry-cell__sub">RISC Zero 3.1.0 · live Chain 97</span>
               </div>
               <div className="telemetry-cell">
                 <span className="telemetry-cell__label">BLAKE2b Precompile</span>
@@ -379,6 +381,7 @@ export function WatcherOffLab() {
             </ol>
           </div>
         </div>
+        <LiveChain97Lab fixture={LIVE_CHAIN97_FIXTURE} />
       </div>
     </section>
   );

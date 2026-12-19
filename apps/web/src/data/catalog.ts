@@ -1,14 +1,13 @@
 import {
-  bytesEqual,
   computeMaskedAmount,
   computeOrderId,
   computePaymentRef,
   computeReceiverCommitment,
+  createWasmUivkDeriver,
   deriveAccountIndex,
   encodeOrchardOnlyUa,
   encodeOrchardOnlyUivk,
   encodeZip316,
-  extractOrchardIvk64,
   formatPaymentMemo,
   formatZatoshiAsZec,
   type Address,
@@ -22,7 +21,7 @@ import {
 } from '@zeckout/sdk';
 
 export const BSC_TESTNET_CHAIN_ID = 97;
-export const ZECKOUT_ORDERS_TESTNET: Address = '0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF';
+export const ZECKOUT_ORDERS_TESTNET: Address = '0x3b25cDec0D652923921B34a9D5Cc261955f2B56b';
 export const SELLER_OPENER_ADDRESS: Address = '0x1111000000000000000000000000000000005e11';
 export const SELLER_RELEASE_KEY: Address = '0x555500000000000000000000000000000000e12e';
 export const DEMO_PAYEE_ADDRESS: Address = '0x222200000000000000000000000000000000b07e';
@@ -57,8 +56,10 @@ export interface StoreProduct {
   amountOrTokenId: bigint;
   openNonce: Bytes32;
   saltHex: Bytes32;
-  receiverSeed: number;
-  uivkSeed: number;
+  /** Canonical 64-byte Orchard incoming viewing key (dk[32] || ivk[32]) */
+  ivkHex: string;
+  /** Real Pallas-curve 43-byte Orchard raw receiver derived by orchard 0.17 WASM */
+  receiver43Hex: string;
   memoTag: string;
   highlights: readonly string[];
 }
@@ -92,8 +93,10 @@ export const STORE_PRODUCTS: readonly StoreProduct[] = [
     amountOrTokenId: 250_000_000_000_000_000_000n,
     openNonce: ('0x' + 'a1'.repeat(32)) as Bytes32,
     saltHex: ('0x' + 'c1'.repeat(32)) as Bytes32,
-    receiverSeed: 17,
-    uivkSeed: 73,
+    ivkHex:
+      'd7e8f90a1b2c3d4e5f708192a3b4c5d6e7f8091a2b3c4d5e6f8091a2b3c4d5e66c89a6c3e0fd1a3754718eabc8e5021f3c597693b0cdea0724415e7b98b5d209',
+    receiver43Hex:
+      'b8bfc6cdd4dbe2e9f0f7feac8efabebcbfdc5694f13c34cebcc8287c455a94b83c8a8aeddd10ef271be023',
     memoTag: 'api-quota-250',
     highlights: [
       'Masked amount M = (Z + R) mod 2^64 hides ZEC price on BSC',
@@ -118,8 +121,10 @@ export const STORE_PRODUCTS: readonly StoreProduct[] = [
     amountOrTokenId: 50_000_000_000_000_000n,
     openNonce: ('0x' + 'b2'.repeat(32)) as Bytes32,
     saltHex: ('0x' + 'd2'.repeat(32)) as Bytes32,
-    receiverSeed: 43,
-    uivkSeed: 111,
+    ivkHex:
+      '718293a4b5c6d7e8f90a1b2c3d4e5f708192a3b4c5d6e7f8091a2b3c4d5e6f803e5b7895b2cfec092643607d9ab7d4f10e2b4865829fbcd9f613304d6a87a42f',
+    receiver43Hex:
+      'a6adb4bbc2c9d0d7dee5ec02dae1ddcd2119c83f1b1611c523035ac9eb145a6ef3f8a316c310ef3e7b2730',
     memoTag: 'bnb-relay-pass',
     highlights: [
       'ProofOnly (releaseAllowed = false): settles strictly via Groth16',
@@ -144,8 +149,10 @@ export const STORE_PRODUCTS: readonly StoreProduct[] = [
     amountOrTokenId: 0n,
     openNonce: ('0x' + 'e3'.repeat(32)) as Bytes32,
     saltHex: ('0x' + 'f3'.repeat(32)) as Bytes32,
-    receiverSeed: 89,
-    uivkSeed: 157,
+    ivkHex:
+      '031425364758697a8b9cadbecfe0f102132435465768798a9bacbdcedff00112a8c5e2ff1c39567390adcae704213e5b7895b2cfec092643607d9ab7d4f10e1d',
+    receiver43Hex:
+      'fc030a11181f262d343b421433bc20e88ac7e923482927645c8d55dc68649089a73da36bbd9b7d3900ba80',
     memoTag: 'node-key-0',
     highlights: [
       'Explicitly exercises ERC-721 tokenId == 0 custody invariant',
@@ -155,52 +162,26 @@ export const STORE_PRODUCTS: readonly StoreProduct[] = [
   },
 ];
 
+const TAMPER_CANONICAL_IVK_HEX =
+  '65768798a9bacbdcedfe0f2031425364758697a8b9cadbecfd0e1f3041526374a2bfdcf91633506d8aa7c4e1fe1b3855728facc9e603203d5a7794b1ceeb083b';
+
+const SHARED_WASM_UIVK_DERIVER: UivkReceiverDeriver = createWasmUivkDeriver();
+
+function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.startsWith('0x') ? hex.slice(2) : hex;
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
 function deterministicBytes(length: number, seed: number): Uint8Array {
   const out = new Uint8Array(length);
   for (let i = 0; i < length; i++) {
     out[i] = (seed * 31 + i * 17 + ((i * i) & 0xff)) & 0xff;
   }
   return out;
-}
-
-/**
- * Demo test-vector UIVK deriver (ZK-RT-02):
- * Decodes the actual ZIP 316 Bech32m + F4Jumble Orchard IVK bytes and validates `diversifier11`
- * against the demo catalog vector. If a lying merchant substitutes ANY other UIVK bytes, this
- * derives a mismatched 43-byte receiver so `@zeckout/sdk` hard-locks Pay with `UIVK_RECEIVER_MISMATCH`.
- *
- * Production deployments plug in the Rust/WASM `orchard` Pallas curve implementation
- * (`pk_d = [ivk] * DiversifyHash(d)`) via the same `UivkReceiverDeriver` interface.
- */
-export function createDemoOrchardVectorDeriver(
-  expectedIvk64: Uint8Array,
-  expectedReceiver43: Uint8Array,
-): UivkReceiverDeriver {
-  return {
-    deriveOrchardReceiver43(
-      uivk: string,
-      expectedNetwork: ZcashNetwork,
-      diversifier11: Uint8Array,
-    ): Uint8Array {
-      const decodedIvk64 = extractOrchardIvk64(uivk, expectedNetwork);
-      if (diversifier11.length !== 11) {
-        throw new Error(`Invalid Orchard diversifier length: expected 11, got ${diversifier11.length}`);
-      }
-      if (!bytesEqual(decodedIvk64, expectedIvk64)) {
-        // Derive a deterministic distinct pk_d from the substituted UIVK bytes (fails commitment & UA match)
-        const mismatched = new Uint8Array(43);
-        mismatched.set(diversifier11, 0);
-        for (let i = 0; i < 32; i++) {
-          mismatched[11 + i] = ((decodedIvk64[i] ?? 0) ^ (decodedIvk64[32 + i] ?? 0) ^ 0xa5) & 0xff;
-        }
-        return mismatched;
-      }
-      const derived = new Uint8Array(43);
-      derived.set(diversifier11, 0);
-      derived.set(expectedReceiver43.subarray(11), 11);
-      return derived;
-    },
-  };
 }
 
 export function buildOrderBundle(
@@ -219,8 +200,8 @@ export function buildOrderBundle(
 
   const orderId = computeOrderId(SELLER_OPENER_ADDRESS, product.openNonce);
   const paymentRef = computePaymentRef(BSC_TESTNET_CHAIN_ID, ZECKOUT_ORDERS_TESTNET, orderId);
-  const receiver43 = deterministicBytes(43, product.receiverSeed);
-  const ivk64 = deterministicBytes(64, product.uivkSeed);
+  const receiver43 = hexToBytes(product.receiver43Hex);
+  const ivk64 = hexToBytes(product.ivkHex);
 
   const receiverCommitment = computeReceiverCommitment(product.saltHex, receiver43);
   const zatoshiOrMask = product.masked
@@ -272,10 +253,10 @@ export function buildOrderBundle(
     zcashNetwork: 'testnet',
   };
 
-  const uivkDeriver = createDemoOrchardVectorDeriver(ivk64, receiver43);
+  const uivkDeriver = SHARED_WASM_UIVK_DERIVER;
 
   const relayHealth: RelayHealth = {
-    tipHeight: 4_758_582n,
+    tipHeight: 4_762_308n,
     tipTime: nowSeconds - 42,
     lagSeconds: 42,
     maxAllowedLagSeconds: 600,
@@ -303,8 +284,9 @@ export function applyTamperScenario(bundle: OrderBundle, scenario: TamperScenari
   let nextRelay: RelayHealth = { ...bundle.relayHealth };
 
   if (scenario === 'tamper-uivk') {
-    // Lying merchant substitutes a syntactically valid ZIP 316 UIVK from a DIFFERENT account (TM A6 / ZK-RT-02)
-    nextPayload.uivk = encodeOrchardOnlyUivk('testnet', deterministicBytes(64, 251));
+    // Lying merchant substitutes a valid canonical ZIP 316 UIVK from a DIFFERENT account (TM A6 / ZK-RT-02).
+    // Real orchard 0.17 WASM Pallas curve derivation computes a different pk_d -> UIVK_RECEIVER_MISMATCH.
+    nextPayload.uivk = encodeOrchardOnlyUivk('testnet', hexToBytes(TAMPER_CANONICAL_IVK_HEX));
   } else if (scenario === 'tamper-commitment') {
     // On-chain receiverCommitment does not match keccak256(salt32 || receiver43)
     nextOnChain.receiverCommitment = ('0x' + 'de'.repeat(32)) as Bytes32;

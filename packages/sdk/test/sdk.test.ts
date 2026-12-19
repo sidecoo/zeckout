@@ -6,6 +6,7 @@ import {
   computeOrderId,
   computePaymentRef,
   computeReceiverCommitment,
+  createWasmUivkDeriver,
   deriveAccountIndex,
   encodeOrchardOnlyUa,
   encodeOrchardOnlyUivk,
@@ -601,5 +602,53 @@ describe('ZeckoutNoirClient (@rhea-finance/zcash-wallet-adapter integration)', (
 
     await expect(mainnetClient.payVerifiedCheckout(verification, payload)).rejects.toThrow(/network/i);
     expect(sent.length).toBe(0);
+  });
+
+  it('v2 WASM Pallas UIVK deriver (orchard 0.17) derives canonical 43-byte receiver and passes full A3 gate', async () => {
+    const wasmDeriver = createWasmUivkDeriver();
+    // Valid canonical Pallas scalar ivk (dk = 0x01..0x20, ivk = 1 in LE -> canonical NonZeroPallasBase)
+    const ivk64 = new Uint8Array(64);
+    for (let i = 0; i < 32; i++) ivk64[i] = i + 1;
+    ivk64[32] = 1;
+    const uivk = encodeOrchardOnlyUivk('testnet', ivk64);
+    const d11 = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+
+    const derived = await wasmDeriver.deriveOrchardReceiver43(uivk, 'testnet', d11);
+    expect(derived.length).toBe(43);
+    expect(derived.slice(0, 11)).toEqual(d11);
+    // Deterministic across invocations
+    const derived2 = await wasmDeriver.deriveOrchardReceiver43(uivk, 'testnet', d11);
+    expect(derived2).toEqual(derived);
+
+    // Changing diversifier or IVK changes pk_d on Pallas curve
+    const d11Alt = new Uint8Array([2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    const derivedAlt = await wasmDeriver.deriveOrchardReceiver43(uivk, 'testnet', d11Alt);
+    expect(derivedAlt.slice(11)).not.toEqual(derived.slice(11));
+
+    // All-zero scalar ivk MUST be rejected by orchard::keys::IncomingViewingKey::from_bytes
+    const zeroIvk64 = new Uint8Array(64);
+    const badUivk = encodeOrchardOnlyUivk('testnet', zeroIvk64);
+    await expect(wasmDeriver.deriveOrchardReceiver43(badUivk, 'testnet', d11)).rejects.toThrow(/rejected/i);
+
+    // End-to-end A3 checkout verification with real WASM deriver
+    const ua = encodeOrchardOnlyUa('testnet', derived);
+    const { onChain, payload, healthyRelay } = makeFixture();
+    const realCommitment = computeReceiverCommitment(payload.saltHex, derived);
+    const wasmOrder: OnChainOrder = { ...onChain, receiverCommitment: realCommitment };
+    const wasmPayload: CheckoutPayload = { ...payload, receiverUa: ua, uivk };
+
+    const res = await verifyCheckoutOrder({
+      payload: wasmPayload,
+      onChain: wasmOrder,
+      expectedChainId: BSC_TESTNET_CHAIN_ID,
+      expectedContractAddress: SAMPLE_CONTRACT,
+      expectedZcashNetwork: 'testnet',
+      nowSeconds: NOW,
+      bscOpenFinalized: true,
+      relayHealth: healthyRelay,
+      uivkDeriver: wasmDeriver,
+    });
+    expect(res.ok).toBe(true);
+    expect(res.payEnabled).toBe(true);
   });
 });

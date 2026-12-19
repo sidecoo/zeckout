@@ -7,6 +7,13 @@ import { verifyCheckoutOrder } from '@zeckout/sdk';
 import { App } from '../App.js';
 import { CheckoutWidget } from '../components/CheckoutWidget.js';
 import { WatcherOffLab } from '../components/WatcherOffLab.js';
+import { VerifyPage } from '../verify/VerifyPage.js';
+import {
+  buildVerifyPageUrl,
+  decodeReceiptFragment,
+  parseReceiptJson,
+  serializeReceiptJson,
+} from '../lib/receipt.js';
 import {
   applyTamperScenario,
   BSC_TESTNET_CHAIN_ID,
@@ -317,7 +324,7 @@ describe('Zeckout Web — <zeckout-checkout> Custom Element & Watcher-Off Lab', 
     expect(container.querySelector('[data-testid="lab-contract-state"]')?.textContent).toBe(
       'Settled(ReceiverReleased)',
     );
-    expect(container.textContent).toContain('237,811 gas');
+    expect(container.textContent).toContain('349,890 gas');
     expect(container.textContent).toContain('4,398 gas');
     expect(container.textContent).toContain('48,954 gas');
 
@@ -327,7 +334,9 @@ describe('Zeckout Web — <zeckout-checkout> Custom Element & Watcher-Off Lab', 
       killBtn.click();
     });
     expect(container.textContent).toContain('ZeckoutOrders.prove(orderId, journal, seal)');
-    expect(container.textContent).toContain('Pre-NU8 Seam fixture');
+    expect(container.textContent).toContain('live NU8 Chain 97');
+    expect(container.querySelector('[data-testid="live-chain97-lab"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="bsc-verification-comparison"]')).toBeTruthy();
 
     const resetBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Reset');
     act(() => {
@@ -363,7 +372,30 @@ describe('Zeckout Web — <zeckout-checkout> Custom Element & Watcher-Off Lab', 
     expect(snippet.trim().split('\n')).toHaveLength(8);
     expect(snippet).toContain('<zeckout-checkout');
     expect(text).not.toContain('All Gates Green');
-    expect(text).toContain('Pre-NU8');
+    expect(text).toContain('NU8 Groth16 3.1.0 Live on Chain 97');
+  });
+
+  it('v2 buyer receipt (.zeckout-receipt.json & verify.html# fragment) round-trips cleanly and VerifyPage validates via real WASM UIVK', async () => {
+    const bundle = buildOrderBundle(STORE_PRODUCTS[0]!, { nowSeconds: 1_799_990_000 });
+    const jsonText = serializeReceiptJson(bundle.payload);
+    const decodedJson = parseReceiptJson(jsonText);
+    expect(decodedJson.orderId).toBe(bundle.payload.orderId);
+    expect(decodedJson.uivk).toBe(bundle.payload.uivk);
+    expect(decodedJson.zatoshiOrMask).toBe(bundle.payload.zatoshiOrMask);
+
+    const url = buildVerifyPageUrl(bundle.payload);
+    expect(url.startsWith('https://zeckout.sidecoo.com/verify.html#')).toBe(true);
+    const hash = url.slice(url.indexOf('#'));
+    const decodedFrag = decodeReceiptFragment(hash);
+    expect(decodedFrag.receiverUa).toBe(bundle.payload.receiverUa);
+    expect(decodedFrag.saltHex).toBe(bundle.payload.saltHex);
+
+    // Mount standalone VerifyPage with fragment set -> verifies Pallas UIVK via real orchard 0.17 WASM
+    window.location.hash = hash;
+    const container = mount(<VerifyPage />);
+    await flushEffects(10);
+    expect(container.textContent).toContain(bundle.payload.orderId.slice(0, 14));
+    window.location.hash = '';
   });
 });
 

@@ -20,5 +20,11 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: true,
     target: 'es2022',
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        verify: path.resolve(__dirname, 'verify.html'),
+      },
+    },
   },
 });

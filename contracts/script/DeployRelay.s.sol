@@ -5,11 +5,13 @@ import {Script, console2} from "forge-std/Script.sol";
 import {ZcashHeaderRelay} from "../src/relay/ZcashHeaderRelay.sol";
 
 /// @title DeployRelay
-/// @notice Deploys Seam v0.2.0 ZcashHeaderRelay for Zcash Testnet on BSC Testnet from ./config/*.json.
+/// @notice Deploys ZcashHeaderRelay (adapted from Seam, MIT) for Zcash Testnet on BSC Testnet from ./config/*.json.
 contract DeployRelay is Script {
     function run() external returns (ZcashHeaderRelay relay) {
-        string memory paramsJson = vm.readFile("./config/relay-testnet.json");
-        string memory cpJson = vm.readFile("./config/testnet-checkpoint-4487999.json");
+        string memory paramsPath = vm.envOr("ZECKOUT_RELAY_PARAMS", string("./config/relay-testnet.json"));
+        string memory cpPath = vm.envOr("ZECKOUT_RELAY_CHECKPOINT", string("./config/testnet-checkpoint-nu8-v2.json"));
+        string memory paramsJson = vm.readFile(paramsPath);
+        string memory cpJson = vm.readFile(cpPath);
 
         ZcashHeaderRelay.RelayParams memory p;
         string memory zcashNetwork = vm.parseJsonString(paramsJson, ".zcashNetwork");
@@ -30,6 +32,7 @@ contract DeployRelay is Script {
         uint256 cpHeight = vm.parseJsonUint(cpJson, ".checkpoint_height");
         uint256[] memory rawTimes = vm.parseJsonUintArray(cpJson, ".context_times");
         uint256[] memory rawBits = vm.parseJsonUintArray(cpJson, ".context_bits");
+        require(rawTimes.length == rawBits.length, "context_times and context_bits length mismatch");
         uint32[] memory times = new uint32[](rawTimes.length);
         uint32[] memory bits = new uint32[](rawBits.length);
         for (uint256 i; i < rawTimes.length; ++i) {

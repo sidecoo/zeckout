@@ -15,11 +15,12 @@ import {IZcashMaskedPaymentVerifier} from "../src/interfaces/IZcashMaskedPayment
 ///           forge script script/DeployZeckout.s.sol --fork-url https://data-seed-prebsc-1-s1.bnbchain.org:8545 -vv
 contract DeployZeckout is Script {
     uint32 internal constant NU8_BRANCH_ID = 0x42E13092;
-    bytes4 internal constant GROTH16_3_0_0_SELECTOR = 0x73c457ba;
+    bytes4 internal constant GROTH16_3_1_0_SELECTOR = 0xe71e6620;
 
     struct DeployConfig {
         address relay;
         address riscZeroVerifier;
+        bytes4 riscZeroSelector;
         bytes32 plainImageId;
         bytes32 maskedImageId; // bytes32(0) to skip masked verifier
         uint256 minWork;
@@ -47,7 +48,7 @@ contract DeployZeckout is Script {
         plainVerifier = new ZcashPaymentVerifier(
             IZcashHeaderRelayReader(cfg.relay),
             IRiscZeroVerifier(cfg.riscZeroVerifier),
-            GROTH16_3_0_0_SELECTOR,
+            cfg.riscZeroSelector,
             cfg.plainImageId,
             ZcashNetworks.TESTNET,
             branches
@@ -57,7 +58,7 @@ contract DeployZeckout is Script {
             maskedVerifier = new ZcashMaskedPaymentVerifier(
                 IZcashHeaderRelayReader(cfg.relay),
                 IRiscZeroVerifier(cfg.riscZeroVerifier),
-                GROTH16_3_0_0_SELECTOR,
+                cfg.riscZeroSelector,
                 cfg.maskedImageId,
                 ZcashNetworks.TESTNET,
                 branches
@@ -84,6 +85,7 @@ contract DeployZeckout is Script {
     function _loadConfig() internal view returns (DeployConfig memory cfg) {
         cfg.relay = vm.envAddress("ZECKOUT_RELAY");
         cfg.riscZeroVerifier = vm.envAddress("ZECKOUT_RISC0_VERIFIER");
+        cfg.riscZeroSelector = bytes4(vm.envOr("ZECKOUT_RISC0_SELECTOR", bytes32(GROTH16_3_1_0_SELECTOR)));
         cfg.plainImageId = vm.envBytes32("ZECKOUT_PLAIN_IMAGE_ID");
         cfg.maskedImageId = vm.envOr("ZECKOUT_MASKED_IMAGE_ID", bytes32(0));
         cfg.minWork = vm.envOr("ZECKOUT_MIN_WORK", uint256(1_000_000));

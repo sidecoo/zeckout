@@ -22,6 +22,7 @@ import {
   computeZcashBlockCommitments,
   createMemoryLogger,
   createReleaseSigner,
+  createSeamCliTxBindingVerifier,
   DEFAULT_BSC_TESTNET_RPC,
   DEFAULT_TESTNET_LIGHTWALLETD,
   encodeBoundRawTx,
@@ -812,5 +813,101 @@ describe('ZeckoutWatcher + ZeckoutKeeper (NU8 testnet compact scan & EIP-712 rel
       orderId: order.orderId,
       reason: 'tx_binding_verification_failed',
     });
+  });
+
+  it('v2 Seam CLI verifier delegates to native Rust seam verify-witness and fails closed on mismatch', async () => {
+    const signer = createReleaseSigner(TEST_RELEASE_PK);
+    const order = makeOrder(signer.address);
+    const { hit, note, relayState } = makeValidHitAndNote(order);
+    const witnessBytes = new TextEncoder().encode(JSON.stringify({ branch_id: NU8_BRANCH_ID, tx: [1, 2, 3] }));
+    const noteWithWitness: DecryptedNote = { ...note, rawTx: witnessBytes };
+
+    const acceptVerifier = createSeamCliTxBindingVerifier({
+      runner: async () =>
+        JSON.stringify({
+          ok: true,
+          version: 1,
+          branch_id: NU8_BRANCH_ID,
+          anchor: BLOCK_HASH,
+          payment_ref: order.paymentRef,
+          receiver_commitment: order.receiverCommitment,
+          zatoshi: Number(note.valueZatoshi),
+          journal_hex: '0x' + '00'.repeat(192),
+        }),
+    });
+    const wAccept = new ZeckoutWatcher({
+      chainId: BSC_TESTNET_CHAIN_ID,
+      verifyingContract: CONTRACT_ADDR,
+      minWork: 1_000n,
+      scanner: makeMockScanner([hit], noteWithWitness),
+      relayReader: makeMockRelay(relayState),
+      signer,
+      verifyTxBinding: acceptVerifier,
+      nowSeconds: () => NOW,
+    });
+    expect((await wAccept.evaluateOrder(order, 4_758_590)).status).toBe('signed');
+
+    // 2. Mismatched zatoshi from native Rust verifier must fail closed
+    const tamperZatVerifier = createSeamCliTxBindingVerifier({
+      runner: async () =>
+        JSON.stringify({
+          ok: true,
+          version: 1,
+          branch_id: NU8_BRANCH_ID,
+          anchor: BLOCK_HASH,
+          payment_ref: order.paymentRef,
+          receiver_commitment: order.receiverCommitment,
+          zatoshi: Number(note.valueZatoshi) - 1,
+          journal_hex: '0x' + '00'.repeat(192),
+        }),
+    });
+    const wRejectZat = new ZeckoutWatcher({
+      chainId: BSC_TESTNET_CHAIN_ID,
+      verifyingContract: CONTRACT_ADDR,
+      minWork: 1_000n,
+      scanner: makeMockScanner([hit], noteWithWitness),
+      relayReader: makeMockRelay(relayState),
+      signer,
+      verifyTxBinding: tamperZatVerifier,
+      nowSeconds: () => NOW,
+    });
+    expect(await wRejectZat.evaluateOrder(order, 4_758_590)).toEqual({
+      status: 'ignored',
+      orderId: order.orderId,
+      reason: 'tx_binding_verification_failed',
+    });
+
+    // 3. C1 regression: valid witness from ANOTHER order (wrong payment_ref) MUST fail closed
+    const wrongOrderRefVerifier = createSeamCliTxBindingVerifier({
+      runner: async () =>
+        JSON.stringify({
+          ok: true,
+          version: 1,
+          branch_id: NU8_BRANCH_ID,
+          anchor: BLOCK_HASH,
+          payment_ref: ('0x' + 'ee'.repeat(32)) as Bytes32,
+          receiver_commitment: order.receiverCommitment,
+          zatoshi: Number(note.valueZatoshi),
+          journal_hex: '0x' + '00'.repeat(192),
+        }),
+    });
+    const wRejectRef = new ZeckoutWatcher({
+      chainId: BSC_TESTNET_CHAIN_ID,
+      verifyingContract: CONTRACT_ADDR,
+      minWork: 1_000n,
+      scanner: makeMockScanner([hit], noteWithWitness),
+      relayReader: makeMockRelay(relayState),
+      signer,
+      verifyTxBinding: wrongOrderRefVerifier,
+      nowSeconds: () => NOW,
+    });
+    expect(await wRejectRef.evaluateOrder(order, 4_758_590)).toEqual({
+      status: 'ignored',
+      orderId: order.orderId,
+      reason: 'tx_binding_verification_failed',
+    });
+
+    // 4. C1 regression: calling verifier without order context MUST fail closed
+    expect(await acceptVerifier(witnessBytes, hit, noteWithWitness)).toBe(false);
   });
 });

@@ -101,14 +101,14 @@ flowchart LR
 
 | Component | Origin | Status |
 |---|---|---|
-| `ZcashHeaderRelay`, `ZcashEquihash`, `ZcashPow` | Seam `main` HEAD (`ce78b77`, post-`v0.2.0` Unreleased, MIT, Himess) | deployed & live on BSC Testnet Chain 97 (tip 4,488,000 via Equihash + BLAKE2b `0x09`); BSC testnet BLAKE2b precompile passes EIP-152 vector 5 [measured] |
-| Payment verifiers | Seam Solidity, new allowed branch ids (`0x42E13092`) | **Inactive on Chain-97** — deployed with pre-NU8 placeholder `imageId` `0x783f02ce…` (`ZcashPaymentVerifier`) and risc0 3.1.0 `0x482f76d7…` (`ZcashMaskedPaymentVerifier`) against standalone v3.0.0 verifier; production requires Seam NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop |
-| Payment guests and statement | Seam, **ported to NU8 and v7** (WO-01), PR upstream | [plan] — critical path (§7); full `PayerEnforceable` settlement verified in local Foundry/fork tests |
-| `RiscZeroGroth16Verifier` | risc0-ethereum v3.0.0 standalone runtime (`0x73c457ba`, retired by 3.1.0 due to soundness fixes, no emergency-stop router) | deployed on Chain 97 for pre-NU8 benchmark verification (`237,811 gas` on BSC fork); **production requires RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop** |
-| `ZeckoutOrders` | ours | [plan] |
-| Watcher, keeper, feeder, prover wrapper | ours (Rust + TypeScript, reusing `seam-chain`, librustzcash) | [plan] |
-| `@zeckout/sdk`, `<zeckout-checkout>` | ours, with the NoirWallet adapter | [plan] |
-| Demo store, privacy inspector | ours, static, Cloudflare | [plan] |
+| `ZcashHeaderRelay`, `ZcashEquihash`, `ZcashPow` | Seam `main` HEAD (`ce78b77`, MIT, Himess) | **LIVE on Chain 97** (`0xA3Adfe…EbE0`, NU8 checkpoint `#4,762,290`, 18 consecutive NU8 blocks relayed to tip `#4,762,308` via Equihash + BLAKE2b `0x09`) [measured] |
+| Payment verifiers (`ZcashPaymentVerifier`, `ZcashMaskedPaymentVerifier`) | Seam Solidity, NU8 branch `0x42E13092` | **LIVE & ACTIVE on Chain 97** (`0x3b40…b6A3` / `0x62c8…3168`, Sourcify `exact_match`), pinning real NU8 RISC Zero 3.1.0 guest `imageId`s (`0xf3ccc7f7…6c7d` / `0x738bfeae…de1e`, selector `0xe71e6620`) [measured] |
+| Payment guests and statement | Seam, **upgraded to NU8 and v6/v7 Ironwood** (`PoolType::PqTransparent` fix), upstream PR ready | **DONE & PROVEN** — real NU8 masked payment (`0.003 TAZ`) proven on RTX 3060 Ti + Docker Groth16 wrap and settled live on Chain 97 (`Settled(PaymentProven)`) [measured] |
+| `RiscZeroGroth16Verifier` | Official unmodified `risc0-ethereum` v3.1.0 (`0xe71e6620`, ownerless, zero admin keys) | **LIVE on Chain 97** (`0xB02f…19e6`, Sourcify `exact_match`, `1,179,967 gas`); redeploy-on-bug policy [measured] |
+| `ZeckoutOrders` | ours | **LIVE on Chain 97** (`0x3b25cD…B56b`, Sourcify `exact_match`; `prove` `349,890 gas`, `finalize` `91,475 gas`, 29/29 Foundry tests, 5/5 mutations killed) [measured] |
+| Watcher & keeper | ours (`services/watcher/`, delegating native checks to Rust `seam verify-witness`) | **DONE** (9/9 Vitest PASS) [measured] |
+| `@zeckout/sdk`, `prover/uivk-wasm`, `<zeckout-checkout>` | ours (bundled 70 KB `orchard 0.17` Rust/WASM Pallas UIVK deriver + NoirWallet adapter) | **DONE** (19/19 SDK tests PASS, `dist/zeckout-element.js` built) [measured] |
+| Demo store, `verify.html#`, Live 5-Layer Chain-97 Lab, Privacy Inspector | ours, static, zero external CDN | **DONE** (13/13 Vitest PASS, `dist/index.html` + `dist/verify.html` built) [measured] |
 
 ## 5. On-chain design (`ZeckoutOrders`)
 

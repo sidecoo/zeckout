@@ -80,14 +80,14 @@
     "kind": "deploy",
     "chain": "bsc-testnet",
     "ref": "0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF",
-    "what": "Live BSC Testnet (Chain 97) deployment from 0x75E18886E41C186D26588b65d7978Bd718302117: ZeckoutOrders 0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF (tx 0x6697ac7bb42614d1e985565e06dbd4d741ab540fc7fdc10132018f2d32649ac3), ZcashPaymentVerifier 0x880f00A744724A1D98fE4c767F95fE2709Bb88eA (tx 0x77d618ab87f856a1d6e2d3b098482b9750cd355e337eb430a31e1a6237f5bf71; pins pre-NU8 placeholder imageId 0x783f02ce... while allowlisting NU8 0x42E13092), ZcashMaskedPaymentVerifier 0x59e099aA68dED52b7037D3b283005347c37eB38f (tx 0x738c77c14622d75ba31f7d007a3c6d16c5536abdb86834b8684e80e08f53cac6; pins risc0 3.1.0 imageId 0x482f76d7... against v3.0.0 selector), ZcashHeaderRelay 0x89e3bAEd5F17AFA360D4754a42326B240593bB2c (tx 0x14467a47d2bd41fc11d27a4b34bebb4e8baa2604469b1733570ca1f484cb3750; vendored from Seam main HEAD ce78b77, post-v0.2.0 Unreleased), ZcashEquihash 0x40Fc1cEa4D06CC0a215E4F1BFa8e9dff1D7FE5B6 (tx 0x9e10038ee92a7f108bc9d83279aac775d03ff6b1bbcb54df2858d6df5388c6fb) — all 5/5 verified on Sourcify (exact_match); plus standalone RiscZeroGroth16Verifier v3.0.0 runtime 0xdDa3731b783ff912EBAe09b4De3210Cd6f166974 (tx 0xc97b47a6afa2792015fe1115353bbb9c473ec4d966d528476934c28c1d9dd203, 5,313-byte runtime match, selector 0x73c457ba, retired by 3.1.0 due to soundness fixes, deployed without emergency-stop router). Chain-97 status: OpenerTrusted release is live and active; PayerEnforceable/ProofOnly ZK proof path is Inactive on Chain-97 (pre-NU8 placeholder imageId + standalone v3.0.0 verifier; full PayerEnforceable settlement verified in local Foundry/fork tests; mainnet/production requires Seam NU8 guest imageId + RISC Zero 3.1.0 RiscZeroVerifierRouter with emergency stop)",
+    "what": "Live v1 legacy BSC Testnet (Chain 97) deployment (superseded by v2 0x3b25cDec0D652923921B34a9D5Cc261955f2B56b): ZeckoutOrders 0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF (OpenerTrusted smoke only; ZK proof path was Inactive in v1 and is now LIVE in v2)",
     "at": "2026-12-18T16:23:00Z"
   },
   {
     "kind": "proof",
     "chain": "bsc-testnet",
     "ref": "0xdDa3731b783ff912EBAe09b4De3210Cd6f166974",
-    "what": "Live cast call verify(seal, imageId, sha256(journal)) against deployed standalone RiscZeroGroth16Verifier v3.0.0 (0x73c457ba, retired by 3.1.0) on BSC Testnet (Chain 97) accepts Seam's real pre-NU8 Zcash testnet payment Groth16 seal (returns 0x); live Chain-97 NU8 ZK proof path remains Inactive pending Seam NU8 guest imageId + RISC Zero 3.1.0 VerifierRouter with emergency stop",
+    "what": "v1 legacy benchmark (superseded by v2 ownerless RiscZeroGroth16Verifier 3.1.0 0xB02f18E3270a2468Be03d1c57DC90e9605Eb19e6): live cast call verify() against v1 standalone v3.0.0 verifier accepted Seam pre-NU8 fixture",
     "at": "2026-12-18T16:23:30Z"
   },
   {
@@ -101,14 +101,56 @@
     "kind": "tx",
     "chain": "bsc-testnet",
     "ref": "0x025ca9953786c42d2d1c63e06d45e0dc95bdc1517f0abbe5c918d157ea876d93",
-    "what": "Live ZeckoutOrders.open smoke order on BSC Testnet (Chain 97, block 149224880, 195,933 gas): escrowed 0.0001 tBNB in masked mode (orderId 0x4565345bf101da7a201e3c4db4fca85a773de64c9cc59cb045e61bff3f95cc99, paymentRef 0x21e64dbee802d87f40997b82965f3a69c88350fc415161a84928d9e2ad4b88b2); settled via release (ReceiverReleased). Note: live Chain-97 ZK prove() path is Inactive on Chain-97 pending Seam NU8 guest imageId + RISC Zero 3.1.0 VerifierRouter with emergency stop",
+    "what": "v1 legacy smoke open() tx on BSC Testnet (superseded by v2 Order #1 0xeb75756c...f495): escrowed 0.0001 tBNB settled via release (ReceiverReleased)",
     "at": "2026-12-18T16:24:10Z"
   },
   {
     "kind": "tx",
     "chain": "bsc-testnet",
     "ref": "0xdc8d55ec60a37a3322d123656953952c95c28be324b9d0a4a29aac5b7a18ecb8",
-    "what": "Live ZeckoutOrders.release smoke settlement on BSC Testnet (Chain 97, block 149224889, 54,606 gas): settled orderId 0x4565345bf101da7a201e3c4db4fca85a773de64c9cc59cb045e61bff3f95cc99 from Open to Settled(ReceiverReleased) and delivered 0.0001 tBNB to payee",
+    "what": "Live ZeckoutOrders.release smoke settlement on BSC Testnet (Chain 97, block 149224889, 54,606 gas): settled v1 smoke orderId 0x4565345bf101da7a201e3c4db4fca85a773de64c9cc59cb045e61bff3f95cc99 from Open to Settled(ReceiverReleased) and delivered 0.0001 tBNB to payee",
     "at": "2026-12-18T16:24:25Z"
+  },
+  {
+    "kind": "proof",
+    "chain": "zcash-testnet",
+    "ref": "0x738bfeaebe350b2ab29d96fe0b3d7f2176b573f65bfd338bc3fe46f42a98de1e",
+    "what": "Seam upgraded to Zcash NU8 (0x42E13092, zcash_primitives 0.32.1 / orchard 0.17.0 / TxVersion::V7 + PoolType::PqTransparent fix for block 4,727,778). Built reproducible RISC Zero 3.1.0 NU8 testnet guests: plain imageId 0xf3ccc7f740d8c8b609b05414444e50092004fe29ba25296b85d8c19c90dd6c7d (sha256 5d875844...0458) and masked imageId 0x738bfeaebe350b2ab29d96fe0b3d7f2176b573f65bfd338bc3fe46f42a98de1e (sha256 ebea854e...12db). Proved real NU8 Ironwood masked payment (0.003 TAZ, mined block #4,762,302, anchor #4,762,303, 69,468,160 cycles, 265 po2=18 segments) locally on RTX 3060 Ti CUDA (3,111.6s STARK) + Docker Groth16 wrap (467.8s, selector 0xe71e6620)",
+    "at": "2026-12-19T12:56:00Z"
+  },
+  {
+    "kind": "deploy",
+    "chain": "bsc-testnet",
+    "ref": "0x3b25cDec0D652923921B34a9D5Cc261955f2B56b",
+    "what": "Live v2 BSC Testnet (Chain 97) full trustless NU8 stack — 6/6 contracts Sourcify verified, zero admin/pause keys: RiscZeroGroth16Verifier 3.1.0 0xB02f18E3270a2468Be03d1c57DC90e9605Eb19e6 (tx 0xf969be1d...8ed1, selector 0xe71e6620, exact_match), ZcashEquihash 0x0476a9Ff0108D5c92Fb829A3735e80620A3064D4 (tx 0x65b38080...1aa0, match), ZcashHeaderRelay 0xA3Adfe568dc6E6189FB494c3eA9455e7A70aEbE0 (tx 0x9975a170...4dc8, NU8 checkpoint #4,762,290, match), ZcashPaymentVerifier 0x3b40eD345572Cd2A89318a15F9a79C8E77A4b6A3 (tx 0x526fa850...f49d, exact_match), ZcashMaskedPaymentVerifier 0x62c83ED3b162774b414d56e30C81e8640FD93168 (tx 0xab8f4c3c...ac17, exact_match), ZeckoutOrders 0x3b25cDec0D652923921B34a9D5Cc261955f2B56b (tx 0xa7ac28de...aa3e, exact_match)",
+    "at": "2026-12-19T11:52:00Z"
+  },
+  {
+    "kind": "tx",
+    "chain": "bsc-testnet",
+    "ref": "0x7b25351265b1661f4db2b1fb78daef64dc02d5d60615887107bd807dff25e33d",
+    "what": "18 consecutive real Zcash NU8 Testnet Equihash (200,9) headers (#4,762,291..4,762,308) verified live on BSC Testnet ZcashHeaderRelay via BLAKE2b precompile (0x09) across 4 batch txs (0x4e0ae530...5db8, 0xbd733bdd...67d38, 0x454c686b...3626, 0x7b253512...e33d), advancing bestChainTip to #4,762,308 (chainWork 2,467,727)",
+    "at": "2026-12-19T12:57:40Z"
+  },
+  {
+    "kind": "tx",
+    "chain": "bsc-testnet",
+    "ref": "0xb52eb21328f447a144c0e0d45bb2223189a13ebb62e93e554ab660402687bccf",
+    "what": "Live ZeckoutOrders.prove() on BSC Testnet (Chain 97, block 149389136, 349,890 gas): verified real Zcash NU8 shielded Ironwood masked payment Groth16 3.1.0 proof (0xe71e6620, masked M = 12259966637501236319) for ProofOnly Order #1 (0x9c88a1c3...bf213, open tx 0xeb75756c...f495) and moved order to Pending",
+    "at": "2026-12-19T12:57:30Z"
+  },
+  {
+    "kind": "tx",
+    "chain": "bsc-testnet",
+    "ref": "0x51988c39d77da45701b41594048e092b038bbc700c479fd2b6ed6614c6d2d2a7",
+    "what": "Live ZeckoutOrders.finalize() on BSC Testnet (Chain 97, block 149389228, 91,475 gas): trustlessly settled ProofOnly Order #1 (0x9c88a1c3...bf213) to Settled(PaymentProven) and delivered 0.0001 tBNB to payee 0x222200000000000000000000000000000000b07e with zero Zcash txid, address, viewing key, or plaintext amount on BSC",
+    "at": "2026-12-19T12:58:25Z"
+  },
+  {
+    "kind": "test",
+    "chain": "cross-chain",
+    "ref": "packages/sdk/src/uivkWasm.ts",
+    "what": "v2 full test & red-team suite (2026-12-19): Foundry 29/29 PASS (24 local + 5 live BSC Testnet fork incl. v2 live NU8 Groth16 & exact error selectors), 5/5 mutations KILLED (100%), @zeckout/sdk 19/19 PASS (71 KB path-stripped orchard 0.17 Rust/WASM Pallas UIVK), @zeckout/watcher 9/9 PASS (order-bound native Rust seam verify-witness CLI delegation), apps/web 13/13 PASS (independent verify.html# pinned to canonical Chain-97 contract + Live 5-Layer Chain-97 Attack Lab with exact selector checks)",
+    "at": "2026-12-19T12:59:00Z"
   }
 ]

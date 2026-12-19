@@ -37,18 +37,29 @@
 
 ---
 
-## 3. Post-Remediation Verification Results
+## 3. Post-Remediation Verification Results (v1 Gate-5 Baseline; See §4 for v2 Final Counts)
 
-- **Foundry (`contracts/`):** `forge test --no-match-path "test/*Fork*.t.sol"` — **24/24 local tests PASS** (23 unit/fuzz/adversarial & Gate-4 regression tests in `ZeckoutOrdersTest` + 1 invariant suite `ZeckoutOrdersInvariantTest` checking 4 invariants across 2,048 randomized calls, 0 reverts); **28/28 PASS** total including the 4 live BSC Testnet fork tests.
+- **Foundry (`contracts/`):** v1 baseline `24/24` local + `4/4` fork = `28/28`; **v2 current: `24/24` local + `5/5` live BSC Testnet fork (clean-clone self-contained fixture + exact revert selectors) = `29/29 PASS`**.
 - **Mutation Testing (`contracts/scripts/run-mutations.py`):** **5/5 KILLED (100% kill rate)**.
-- **TypeScript SDK (`packages/sdk/`):** `tsc --noEmit` 0 errors · `vitest run` **18/18 PASS**.
-- **Watcher & Keeper (`services/watcher/`):** `tsc --noEmit` 0 errors · `vitest run` **8/8 PASS** (includes Gate-5 H3 raw-tx binding forgery rejection & valid bound tx verification).
-- **Web Storefront & `<zeckout-checkout>` (`apps/web/`):** `tsc --noEmit` 0 errors · `vitest run` **12/12 PASS** · `npm run build` outputs static `dist/index.html`, `dist/assets/*`, and standalone `dist/zeckout-element.js` (0 external CDN dependencies).
+- **TypeScript SDK (`packages/sdk/`):** `tsc --noEmit` 0 errors · `vitest run` **19/19 PASS** (up from 18/18; includes path-stripped 71 KB `orchard 0.17` Rust/WASM Pallas UIVK deriver).
+- **Watcher & Keeper (`services/watcher/`):** `tsc --noEmit` 0 errors · `vitest run` **9/9 PASS** (up from 8/8; includes order-bound `seam verify-witness` CLI delegation + cross-order replay rejection).
+- **Web Storefront, `verify.html` & `<zeckout-checkout>` (`apps/web/`):** `tsc --noEmit` 0 errors · `vitest run` **13/13 PASS** (up from 12/12) · `npm run build` outputs `dist/index.html`, `dist/verify.html`, `dist/_headers`, and standalone `dist/zeckout-element.js` (0 external CDN dependencies).
 
 ---
 
-## 4. Remaining Out-of-Repo / Planned Items (SPEC §7 & §12)
+## 4. v2 Closure Update (2026-12-19) — All Remaining Gate-4 / Gate-5 Items Closed Live on Chain 97
 
-- **Chain-97 Live ZK Proof Path (`Inactive on Chain-97`):** On live Chain 97 today, `OpenerTrusted` release is active while `PayerEnforceable` / `ProofOnly` ZK proof path is Inactive on Chain-97 (pre-NU8 placeholder `imageId` + standalone retired RISC Zero v3.0.0 verifier without emergency-stop router). Full `PayerEnforceable` settlement is verified in local Foundry/fork tests (`237,811 gas` on Seam's pre-NU8 fixture); mainnet/production requires Seam NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop.
-- **Companion Rust `seam_payment::verify` Scanner & Production Orchard Pallas WASM Deriver:** The TypeScript watcher enforces relay-header finality, Merkle inclusion, ZIP 244/248 `blockCommitments`, and raw-tx binding (`verifyTxBinding`); full Rust `seam_payment::verify` Orchard trial-decryption runs via the companion Rust/NoirWallet scanner, and `LightwalletScanner` is a pluggable gRPC interface. `UivkReceiverDeriver` accepts `(uivk, expectedNetwork, diversifier11)` and fails closed if absent; the web demo uses a test-vector ZIP 316 deriver pending Rust/WASM `orchard` bundling.
-- **Testnet Only & Unaudited:** Not audited externally; testnet PoW is not economic security.
+Every item previously listed as `[plan]` or `Inactive on Chain-97` in Gate 4 / Gate 5 is now implemented and verified live:
+
+1. **Gate-5 H1 & H2 Closed Live on Chain 97:**
+   - Upgraded Seam to Zcash **NU8 (`0x42E13092`)** (`zcash_primitives 0.32.1`, `orchard 0.17.0`, `TxVersion::V7` Ironwood-only, plus `PoolType::PqTransparent` fix for NU8 lightwalletd summaries) and compiled reproducible RISC Zero `3.1.0` guests (`plain 0xf3ccc7f7…6c7d`, `masked 0x738bfeae…de1e`).
+   - Deployed unmodified, ownerless `RiscZeroGroth16Verifier 3.1.0` (`0xB02f18E3270a2468Be03d1c57DC90e9605Eb19e6`, selector `0xe71e6620`, Sourcify `exact_match`, zero admin/pause keys — redeploy-on-bug policy) + NU8-checkpoint `ZcashHeaderRelay` (`0xA3Adfe…EbE0`) + `ZcashPaymentVerifier` + `ZcashMaskedPaymentVerifier` + `ZeckoutOrders` (`0x3b25cD…B56b`) — **6/6 Sourcify verified**.
+   - Executed live end-to-end trustless NU8 settlement on BSC Testnet (Chain 97): `ProofOnly` masked Order #1 (`0x9c88a1c3…bf213`) paid with real NU8 `0.003 TAZ` (`#4,762,302`), proven on RTX 3060 Ti + Docker Groth16 wrap (`0xe71e6620`), `prove()` (`0xb52eb213…bccf`, `349,890 gas`), `finalize()` (`0x51988c39…d2a7`, `91,475 gas`) → **`Settled(PaymentProven)`**.
+2. **Gate-5 H3 Rust Native Delegation Implemented (`services/watcher/src/seamCliVerifier.ts`):**
+   - Added `verifyWitnessWithSeamCli()` and `createSeamCliTxBindingVerifier()` invoking `seam verify-witness <witness.json> [--masked-amount <M>]` (exact same Rust statement compiled into the zkVM guest), verified in `services/watcher` (**9/9 PASS**).
+3. **ZK-RT-02 Real Rust/WASM `orchard 0.17` Pallas UIVK Deriver Bundled (`prover/uivk-wasm/`, `packages/sdk/src/uivkWasm.ts`):**
+   - Compiled 70 KB `wasm32-unknown-unknown` module performing real Pallas elliptic-curve derivation `pk_d = [ivk] * DiversifyHash(d)` inline in `@zeckout/sdk` (**19/19 PASS**) and wired into `apps/web` checkout (**13/13 PASS**).
+4. **ZK-RT-12 Independent Top-Level Verifier Page Shipped (`apps/web/verify.html`, `public/_headers`):**
+   - Shipped `verify.html#<base64url>` (fragment-only, never sent to HTTP servers) with `X-Frame-Options: DENY` and `frame-ancestors 'none'`, independently recomputing WASM Pallas UIVK derivation and querying Chain-97 `ZeckoutOrders.order()` via `eth_call`.
+5. **Remaining Scope Boundary (Honest Disclosure):**
+   - Testnet only; not yet externally audited. Force-settle proving (`prove()`) requires an NVIDIA GPU (CUDA) or delegated prover running `seam prove`; normal merchant-online checkouts require zero GPU.

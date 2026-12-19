@@ -7,7 +7,8 @@ import {ZcashPaymentVerifier} from "../src/ZcashPaymentVerifier.sol";
 import {ZcashMaskedPaymentVerifier} from "../src/ZcashMaskedPaymentVerifier.sol";
 import {ZeckoutOrders} from "../src/ZeckoutOrders.sol";
 import {ZcashPayment} from "../src/interfaces/IZcashPaymentVerifier.sol";
-import {ZcashNetworks} from "../src/interfaces/IZcashHeaderRelayReader.sol";
+import {IZcashHeaderRelayReader, ZcashNetworks} from "../src/interfaces/IZcashHeaderRelayReader.sol";
+import {IZeckoutOrders} from "../src/IZeckoutOrders.sol";
 import {DeployZeckout} from "../script/DeployZeckout.s.sol";
 import {MockHeaderRelay} from "./Mocks.sol";
 
@@ -41,7 +42,7 @@ contract BscTestnetForkTest is Test {
         view
         returns (bytes32 imageId, bytes memory journal, bytes memory seal, bytes32 receiverCommitment)
     {
-        string memory json = vm.readFile("../../vendor/seam/contracts/test/examples/fixtures/testnet_real_payment.json");
+        string memory json = vm.readFile("./test/fixtures/testnet_real_payment.json");
         imageId = vm.parseJsonBytes32(json, ".imageId");
         journal = vm.parseJsonBytes(json, ".journal");
         seal = vm.parseJsonBytes(json, ".seal");
@@ -71,16 +72,16 @@ contract BscTestnetForkTest is Test {
         uint256 gasUsed = gasBefore - gasleft();
         assertLt(gasUsed, 400_000, "Groth16 verification gas unexpectedly high");
 
-        // 2. Tampered journal must revert
+        // 2. Tampered journal must revert VerificationFailed() (0x439cc0cd)
         bytes memory badJournal = bytes.concat(journal);
         badJournal[badJournal.length - 1] = bytes1(uint8(badJournal[badJournal.length - 1]) ^ 0x01);
         bytes32 badDigest = sha256(badJournal);
-        vm.expectRevert();
+        vm.expectRevert(bytes4(0x439cc0cd));
         IRiscZeroVerifier(REAL_GROTH16_ADDR).verify(seal, imageId, badDigest);
 
-        // 3. Tampered imageId must revert
+        // 3. Tampered imageId must revert VerificationFailed() (0x439cc0cd)
         bytes32 badImageId = bytes32(uint256(imageId) ^ 1);
-        vm.expectRevert();
+        vm.expectRevert(bytes4(0x439cc0cd));
         IRiscZeroVerifier(REAL_GROTH16_ADDR).verify(seal, badImageId, digest);
     }
 
@@ -135,5 +136,68 @@ contract BscTestnetForkTest is Test {
         assertEq(address(orders.verifier()), address(pv));
         assertEq(address(orders.maskedVerifier()), address(mv));
         assertEq(address(orders.relay()), address(relay));
+    }
+
+    /// @notice Verifies the live deployed v2 Chain-97 stack (Sourcify-verified):
+    ///         ownerless RiscZeroGroth16Verifier 3.1.0 (0xe71e6620), ZcashMaskedPaymentVerifier (NU8),
+    ///         ZcashHeaderRelay (tip >= 4,762,308), and ZeckoutOrders Order #1 Settled(PaymentProven).
+    function test_bscFork_v2LiveChain97StackAndNu8Groth16Proof() public {
+        address liveRisc0 = 0xB02f18E3270a2468Be03d1c57DC90e9605Eb19e6;
+        address liveRelay = 0xA3Adfe568dc6E6189FB494c3eA9455e7A70aEbE0;
+        address liveMasked = 0x62c83ED3b162774b414d56e30C81e8640FD93168;
+        address liveOrders = 0x3b25cDec0D652923921B34a9D5Cc261955f2B56b;
+
+        bytes32 order1Id = 0x9c88a1c3e24cd24ef80240947cd8f3c7acf6a356ddab0329982740b9f35bf213;
+        bytes32 order3Id = 0x57e89e3151c1ca9b695c0501a8d4f868f41222f3c2ee0b58e9c3b09d7cfcdafd;
+        bytes memory journal1 =
+            hex"0000000000000000000000000000000000000000000000000000000000000002"
+            hex"0000000000000000000000000000000000000000000000000000000042e13092"
+            hex"503580713727aea6b2868d62fcc0f638e74225cbbd86600f144cc88ed21f0000"
+            hex"e55ae8ab18eb68da024b7e9535855e97365e15e5022a82fa9941b61b7a9d6690"
+            hex"8f97ff56096072a9eda55f4cdfee6b3f03c0c0e53b9b4f370aab967f49c8a5c1"
+            hex"000000000000000000000000000000000000000000000000aa2426b36266c45f";
+        bytes memory seal1 =
+            hex"e71e662020fb1ab0773f33ba55a721c2f1a55373248343aa53fc7ae746157bde"
+            hex"b4acfaeb270b759a3c23c8be465762e0155a9c94127931b4ab9e7e971f852274"
+            hex"313093e714bcac53fd19e94c134f14a78a98a3dcb833f1ec72d8034c419b936d"
+            hex"daa5d9391fff9778c3917ae6cc92c4629a9448d651e232fc3a646b2c52afb06c"
+            hex"fb65d1a8234b5804682447cb98f63812a1f3519890aa4eb4d0b20359b5784647"
+            hex"aa23639d28173cfeb8ca55d89120c07a0092e83e07eecdcf6adceb0cfa1455e6"
+            hex"a3e8bb0522c7362876e66d4ab257a76b6f91eebd07659e1e70f4edf93272f738"
+            hex"d0caeeb11881b4bd31011c3eeeb3d39da5137204330c5077c557f44640148585"
+            hex"4c2f5f55";
+
+        // 1. Live relay tip >= 4,762,308
+        (, uint256 tipHeight,) = IZcashHeaderRelayReader(liveRelay).bestChainTip();
+        assertGe(tipHeight, 4_762_308, "live relay tip below 4,762,308");
+
+        // 2. Live Order #1 is Settled(PaymentProven) on Chain 97
+        IZeckoutOrders.Order memory o1 = ZeckoutOrders(liveOrders).order(order1Id);
+        assertEq(uint8(o1.status), uint8(IZeckoutOrders.Status.Settled), "Order #1 not Settled");
+        assertEq(
+            uint8(o1.settlementKind),
+            uint8(IZeckoutOrders.SettlementKind.PaymentProven),
+            "Order #1 not PaymentProven"
+        );
+
+        // 3. Live ZcashMaskedPaymentVerifier verifies real NU8 Groth16 proof (0xe71e6620)
+        (, uint256 anchorWork) = ZcashMaskedPaymentVerifier(liveMasked).verify(journal1, seal1);
+        assertGe(anchorWork, 200_000, "anchorWork below minWork");
+
+        // 4. Flipping 1 bit in journal reverts VerificationFailed() (0x439cc0cd) on live RiscZeroGroth16Verifier 3.1.0
+        bytes memory badJournal = bytes.concat(journal1);
+        badJournal[188] = bytes1(uint8(badJournal[188]) ^ 0x01);
+        vm.expectRevert(bytes4(0x439cc0cd));
+        ZcashMaskedPaymentVerifier(liveMasked).verify(badJournal, seal1);
+        assertEq(ZcashMaskedPaymentVerifier(liveMasked).riscZeroVerifier(), liveRisc0);
+
+        // 5. Replaying Order #1's valid proof into Open Order #3 reverts ReferenceMismatch(bytes32) (0x0a85dcc5)
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                bytes4(0x0a85dcc5),
+                bytes32(0xe55ae8ab18eb68da024b7e9535855e97365e15e5022a82fa9941b61b7a9d6690)
+            )
+        );
+        ZeckoutOrders(liveOrders).prove(order3Id, journal1, seal1);
     }
 }

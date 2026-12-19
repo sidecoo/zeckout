@@ -262,7 +262,7 @@ export class ZeckoutWatcher {
     }
     let txBound = false;
     try {
-      txBound = await this.cfg.verifyTxBinding(note.rawTx, hit, note);
+      txBound = await this.cfg.verifyTxBinding(note.rawTx, hit, note, order);
     } catch {
       txBound = false;
     }

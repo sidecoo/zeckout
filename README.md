@@ -1,12 +1,13 @@
 # Zeckout — Shielded ZEC Checkout for BNB Chain
 
 **Track:** Shielded Labs × NoirWallet ("Bringing ZEC to BNB Chain") · BNB Chain Privacy Hackathon  
-**Repository:** [https://github.com/boowenchen/zeckout](https://github.com/boowenchen/zeckout)  
-**Live Site:** [https://zeckout.sidecoo.com](https://zeckout.sidecoo.com)  
-**Demo Video (1:24):** [https://youtu.be/aGtz1IDqgYA](https://youtu.be/aGtz1IDqgYA) *(synthesized English narration)*  
-**License:** [MIT](LICENSE) · **Status:** Testnets Only · Not Externally Audited
+**Repository:** [https://github.com/sidecoo/zeckout](https://github.com/sidecoo/zeckout)  
+**Live Site:** [https://zeckout.sidecoo.com](https://zeckout.sidecoo.com) · **Independent Verifier:** [`verify.html`](https://zeckout.sidecoo.com/verify.html)  
+**License:** [MIT](LICENSE) · **Status:** Live on BSC Testnet (Chain 97) & Zcash NU8 Testnet (`0x42E13092`) · Not Externally Audited
 
-Zeckout lets any BNB Chain merchant accept **shielded ZEC** (via **NoirWallet** or any ZIP 321 shielded wallet) and deliver **BEP-20, native BNB, or ERC-721** assets directly on BSC — with **no bridge, no wrapped ZEC, and no custodian**.
+Zeckout lets any BNB Chain merchant accept **shielded ZEC** (via **NoirWallet** or any ZIP 321 shielded wallet) and deliver **BEP-20, native BNB, or ERC-721** assets directly on BSC — with **no bridge, no wrapped ZEC, no transparent Zcash address, and no custodian**.
+
+Every escrowed order settles either via fast seller EIP-712 release (`48,954 avg gas`) **or trustlessly by anyone submitting a RISC Zero 3.1.0 Groth16 payment proof against an on-chain Zcash Equihash (200,9) PoW light client on BSC** — live and verified on BSC Testnet (Chain 97).
 
 ---
 
@@ -29,21 +30,33 @@ Holding or paying with ZEC on BNB Chain today means **Binance-Peg ZEC** (`0x1ba4
 
 ---
 
-## 2. Chains & Contract Addresses
+## 2. Chains, Live Chain-97 Contracts (6/6 Sourcify Verified) & Real NU8 Settlement Txs
 
 Deployer (BSC Testnet, Chain 97): `0x75E18886E41C186D26588b65d7978Bd718302117` · Broadcast records in [`contracts/broadcast/`](contracts/broadcast/).
 
-| Network | Contract / Component | Address | Explorer / Source Verification | Status |
+| Network | Contract / Component | Address | Explorer / Source Verification | Live Status |
 |---|---|---|---|---|
-| **BSC Mainnet (56)** | Binance-Peg ZEC (baseline leak measurement only — not deployed by Zeckout) | `0x1ba42e5193dfa8b03d15dd1b86a3113bbbef8eeb` | [BscScan](https://bscscan.com/token/0x1ba42e5193dfa8b03d15dd1b86a3113bbbef8eeb) (verified) | Third-party reference |
-| **BSC Mainnet (56)** | Zeckout contracts | None — mainnet deployment out of scope | — | Out of scope (testnets only) |
-| **BSC Testnet (97)** | `ZeckoutOrders` (inherits `ZcashFinalityGate`) | `0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF` | [BscScan Testnet](https://testnet.bscscan.com/address/0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF) · [Sourcify `exact_match`](https://repo.sourcify.dev/97/0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF) | **`OpenerTrusted` release live & active on Chain 97** ([deploy tx](https://testnet.bscscan.com/tx/0x6697ac7bb42614d1e985565e06dbd4d741ab540fc7fdc10132018f2d32649ac3); live [`open`](https://testnet.bscscan.com/tx/0x025ca9953786c42d2d1c63e06d45e0dc95bdc1517f0abbe5c918d157ea876d93) + [`release`](https://testnet.bscscan.com/tx/0xdc8d55ec60a37a3322d123656953952c95c28be324b9d0a4a29aac5b7a18ecb8) smoke verified); **`PayerEnforceable` / `ProofOnly` ZK proof path Inactive on Chain-97** (pre-NU8 placeholder `imageId` + standalone v3.0.0 verifier; full `PayerEnforceable` settlement verified in local Foundry/fork tests; mainnet/production requires Seam NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop) |
-| **BSC Testnet (97)** | `ZcashPaymentVerifier` (journal v1, allowlists NU8 `0x42E13092`, pins pre-NU8 `0x783f02ce…`) | `0x880f00A744724A1D98fE4c767F95fE2709Bb88eA` | [BscScan Testnet](https://testnet.bscscan.com/address/0x880f00A744724A1D98fE4c767F95fE2709Bb88eA) · [Sourcify `exact_match`](https://repo.sourcify.dev/97/0x880f00A744724A1D98fE4c767F95fE2709Bb88eA) | **Inactive on Chain-97** ([deploy tx](https://testnet.bscscan.com/tx/0x77d618ab87f856a1d6e2d3b098482b9750cd355e337eb430a31e1a6237f5bf71)) — pins Seam pre-NU8 placeholder `imageId` `0x783f02ce…` while allowlisting NU8 `0x42E13092`; requires Seam NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop |
-| **BSC Testnet (97)** | `ZcashMaskedPaymentVerifier` (journal v2, allowlists NU8 `0x42E13092`, pins risc0 3.1.0 `0x482f76d7…`) | `0x59e099aA68dED52b7037D3b283005347c37eB38f` | [BscScan Testnet](https://testnet.bscscan.com/address/0x59e099aA68dED52b7037D3b283005347c37eB38f) · [Sourcify `exact_match`](https://repo.sourcify.dev/97/0x59e099aA68dED52b7037D3b283005347c37eB38f) | **Inactive on Chain-97** ([deploy tx](https://testnet.bscscan.com/tx/0x738c77c14622d75ba31f7d007a3c6d16c5536abdb86834b8684e80e08f53cac6)) — pins risc0 3.1.0 `imageId` `0x482f76d7…` against standalone v3.0.0 verifier (`0x73c457ba`); requires Seam NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop |
-| **BSC Testnet (97)** | `ZcashHeaderRelay` (Seam `main` HEAD `ce78b77`, post-`v0.2.0` Unreleased, Zcash Testnet light client) | `0x89e3bAEd5F17AFA360D4754a42326B240593bB2c` | [BscScan Testnet](https://testnet.bscscan.com/address/0x89e3bAEd5F17AFA360D4754a42326B240593bB2c) · [Sourcify `exact_match`](https://repo.sourcify.dev/97/0x89e3bAEd5F17AFA360D4754a42326B240593bB2c) | Live on Chain 97 ([deploy tx](https://testnet.bscscan.com/tx/0x14467a47d2bd41fc11d27a4b34bebb4e8baa2604469b1733570ca1f484cb3750)); live Equihash (200,9) [`submitHeader` #4,488,000](https://testnet.bscscan.com/tx/0x455339c10e38d6df583d8cfbbef23e6aa6ee8dca36785fa161fa184f10717f82) (`658,920 gas`) |
-| **BSC Testnet (97)** | `ZcashEquihash` (Seam `main` HEAD `ce78b77`, post-`v0.2.0` Unreleased, Equihash via `0x09` BLAKE2b) | `0x40Fc1cEa4D06CC0a215E4F1BFa8e9dff1D7FE5B6` | [BscScan Testnet](https://testnet.bscscan.com/address/0x40Fc1cEa4D06CC0a215E4F1BFa8e9dff1D7FE5B6) · [Sourcify `exact_match`](https://repo.sourcify.dev/97/0x40Fc1cEa4D06CC0a215E4F1BFa8e9dff1D7FE5B6) | Live on Chain 97 ([deploy tx](https://testnet.bscscan.com/tx/0x9e10038ee92a7f108bc9d83279aac775d03ff6b1bbcb54df2858d6df5388c6fb)) |
-| **BSC Testnet (97)** | `RiscZeroGroth16Verifier` (RISC Zero v3.0.0 standalone runtime, `0x73c457ba` — retired by 3.1.0) | `0xdDa3731b783ff912EBAe09b4De3210Cd6f166974` | [BscScan Testnet](https://testnet.bscscan.com/address/0xdDa3731b783ff912EBAe09b4De3210Cd6f166974) · Runtime bytecode match (`5,313 bytes`, raw deployment) | **Testnet-only standalone v3.0.0** ([deploy tx](https://testnet.bscscan.com/tx/0xc97b47a6afa2792015fe1115353bbb9c473ec4d966d528476934c28c1d9dd203)); retired by RISC Zero 3.1.0 due to soundness fixes and deployed without emergency-stop `RiscZeroVerifierRouter`; live `verify()` passed against Seam pre-NU8 seal only; production requires RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop |
-| **Zcash NU8 Testnet** | Branch `0x42E13092` (`testnet.zec.rocks:443`) | Disposable demo receiver (Day-1 faucet tx `8f71f63e...`) | Voluntarily disclosed in [`evidence.json`](evidence.json) | Live NU8 compact-block scan measured (0.125 TAZ, height `4,758,582`) |
+| **BSC Mainnet (56)** | Binance-Peg ZEC (baseline leak measurement only) | `0x1ba42e5193dfa8b03d15dd1b86a3113bbbef8eeb` | [BscScan](https://bscscan.com/token/0x1ba42e5193dfa8b03d15dd1b86a3113bbbef8eeb) | Third-party reference |
+| **BSC Mainnet (56)** | Zeckout contracts | None — testnets only | — | Out of scope (testnets only) |
+| **BSC Testnet (97)** | `ZeckoutOrders` (inherits `ZcashFinalityGate`) | `0x3b25cDec0D652923921B34a9D5Cc261955f2B56b` | [BscScan Testnet](https://testnet.bscscan.com/address/0x3b25cDec0D652923921B34a9D5Cc261955f2B56b) · [Sourcify `exact_match`](https://repo.sourcify.dev/97/0x3b25cDec0D652923921B34a9D5Cc261955f2B56b) | **ALL 3 MODES LIVE & ACTIVE** ([deploy tx](https://testnet.bscscan.com/tx/0xa7ac28def281df0672c52710f589b7f68bc1f30f2a432c2dffec39f3afa2aa3e)); Order #1 settled via real NU8 Groth16 `Settled(PaymentProven)` |
+| **BSC Testnet (97)** | `ZcashMaskedPaymentVerifier` (journal v2, NU8 `0x42E13092`) | `0x62c83ED3b162774b414d56e30C81e8640FD93168` | [BscScan Testnet](https://testnet.bscscan.com/address/0x62c83ED3b162774b414d56e30C81e8640FD93168) · [Sourcify `exact_match`](https://repo.sourcify.dev/97/0x62c83ED3b162774b414d56e30C81e8640FD93168) | **ACTIVE** ([deploy tx](https://testnet.bscscan.com/tx/0xab8f4c3cf02ee34668521f2f3540761ecdaedc1d2e6eb03f9260b5014bbeac17)); pins real NU8 masked guest `imageId 0x738bfeae…de1e`, selector `0xe71e6620` |
+| **BSC Testnet (97)** | `ZcashPaymentVerifier` (journal v1, NU8 `0x42E13092`) | `0x3b40eD345572Cd2A89318a15F9a79C8E77A4b6A3` | [BscScan Testnet](https://testnet.bscscan.com/address/0x3b40eD345572Cd2A89318a15F9a79C8E77A4b6A3) · [Sourcify `exact_match`](https://repo.sourcify.dev/97/0x3b40eD345572Cd2A89318a15F9a79C8E77A4b6A3) | **DEPLOYED & VERIFIED** ([deploy tx](https://testnet.bscscan.com/tx/0x526fa850c4f778638c8dd3edb7dd88e3606aeb265f2df264af781b8933d9f49d)); pins real NU8 plain guest `imageId 0xf3ccc7f7…6c7d`, selector `0xe71e6620` (first live plain proof Order #2 in progress) |
+| **BSC Testnet (97)** | `ZcashHeaderRelay` (NU8 checkpoint `#4,762,290`) | `0xA3Adfe568dc6E6189FB494c3eA9455e7A70aEbE0` | [BscScan Testnet](https://testnet.bscscan.com/address/0xA3Adfe568dc6E6189FB494c3eA9455e7A70aEbE0) · [Sourcify `match`](https://repo.sourcify.dev/97/0xA3Adfe568dc6E6189FB494c3eA9455e7A70aEbE0) | **LIVE** ([deploy tx](https://testnet.bscscan.com/tx/0x9975a170ef3456eb5e4a095da9ebdd4e2a6a9196c9e9898fe019b62bab7b4dc8)); 18 real consecutive NU8 blocks relayed to tip `#4,762,308` (`chainWork 2,467,727`) |
+| **BSC Testnet (97)** | `ZcashEquihash` (Equihash 200,9 via `0x09` BLAKE2b) | `0x0476a9Ff0108D5c92Fb829A3735e80620A3064D4` | [BscScan Testnet](https://testnet.bscscan.com/address/0x0476a9Ff0108D5c92Fb829A3735e80620A3064D4) · [Sourcify `match`](https://repo.sourcify.dev/97/0x0476a9Ff0108D5c92Fb829A3735e80620A3064D4) | **LIVE** ([deploy tx](https://testnet.bscscan.com/tx/0x65b380809647bb2a2e048ecc226d754416e38c5183b856c61955686cc1021aa0)) |
+| **BSC Testnet (97)** | `RiscZeroGroth16Verifier` (official unmodified v3.1.0, `0xe71e6620`) | `0xB02f18E3270a2468Be03d1c57DC90e9605Eb19e6` | [BscScan Testnet](https://testnet.bscscan.com/address/0xB02f18E3270a2468Be03d1c57DC90e9605Eb19e6) · [Sourcify `exact_match`](https://repo.sourcify.dev/97/0xB02f18E3270a2468Be03d1c57DC90e9605Eb19e6) | **LIVE, OWNERLESS, ZERO ADMIN KEYS** ([deploy tx](https://testnet.bscscan.com/tx/0xf969be1dec9a14f72307071706678d3c85685ddddd1579e0cf60e5100b608ed1), `1,179,967 gas`); redeploy-on-bug policy matches `no owner, no pause` invariant |
+| **Zcash NU8 Testnet** | Branch `0x42E13092` (`testnet.zec.rocks:443`) | Disposable demo receiver | Voluntarily disclosed in [`evidence.json`](evidence.json) | Live NU8 Ironwood payments at `#4,758,582` (`0.125 TAZ`), `#4,762,302` (`0.003 TAZ` Order #1), `#4,762,305` (`0.002 TAZ` Order #2) |
+
+### Live End-to-End Trustless NU8 Settlement Trail (BSC Testnet, Chain 97)
+
+| Step | Action | Chain-97 Tx Hash | Measured Gas / Result |
+|---|---|---|---|
+| 1 | `ZeckoutOrders.open` (Order #1 · `ProofOnly` · Masked `M = 12259966637501236319`) | [`0xeb75756c…ddf495`](https://testnet.bscscan.com/tx/0xeb75756c2d3e2d6ebb9c1893fedc21f3fb8c92e09a0c57b3efcc05fcb0ddf495) | Escrowed `0.0001 tBNB` (`orderId 0x9c88a1c3…bf213`) |
+| 2 | Real Zcash NU8 Shielded Ironwood Payment (`0.003 TAZ`) | Mined at Zcash NU8 `#4,762,302` (anchor `#4,762,303`) | Zero Zcash txid, address, or plaintext amount written to BSC |
+| 3 | `ZcashHeaderRelay.submitHeaders` (`#4,762,291..4,762,308`, 18 real NU8 blocks) | [`0x4e0ae530…25db8`](https://testnet.bscscan.com/tx/0x4e0ae530f1ece4a3423685c4fc5150d8fc51fb61017cba5a895667f5cf725db8) … [`0x7b253512…25e33d`](https://testnet.bscscan.com/tx/0x7b25351265b1661f4db2b1fb78daef64dc02d5d60615887107bd807dff25e33d) | Verified Equihash (200,9) + BLAKE2b `0x09` on-chain (`chainWork 2,467,727`) |
+| 4 | `ZeckoutOrders.prove` (RISC Zero 3.1.0 Groth16 `0xe71e6620`, masked journal v2) | [`0xb52eb213…687bccf`](https://testnet.bscscan.com/tx/0xb52eb21328f447a144c0e0d45bb2223189a13ebb62e93e554ab660402687bccf) | **`349,890 gas`** · Verified real RTX 3060 Ti NU8 proof & locked order `Pending` |
+| 5 | `ZeckoutOrders.finalize` → **`Settled(PaymentProven)`** | [`0x51988c39…d2d2a7`](https://testnet.bscscan.com/tx/0x51988c39d77da45701b41594048e092b038bbc700c479fd2b6ed6614c6d2d2a7) | **`91,475 gas`** · Delivered `0.0001 tBNB` to payee `0x2222…b07e` |
+
+*Live Chain-97 deployment parameters on `ZeckoutOrders` (`0x3b25cD…B56b`) are tuned for testnet demo speed: `minWork = 200,000` (~2 real NU8 testnet blocks), `finalizeDepth = 2`, `finalizeDelay = 30s`, `proveGrace = 24h`, `stallGrace = 24h` (vs. `DeployZeckout.s.sol` defaults `1,000,000 / 6 / 150s`). Judges can probe all 5 cryptographic layers directly via read-only `eth_call` (zero wallet needed) inside the **Live Chain-97 5-Layer Attack Lab**; each probe asserts the exact expected Solidity custom error selector.*
 
 ---
 
@@ -60,13 +73,13 @@ Full actor-by-actor matrix (6 actors × 11 facts, cell-aligned with the live web
   - BSC order existence, escrowed BSC asset and amount, opener/payee/gas-payer BSC addresses (a fresh payee BSC address is recommended), order timestamps, `paymentRef`, `settlementKind`, and proof anchor header.
   - Public Zcash transaction existence and timing on Zcash; `lightwalletd` observes raw txid fetches; plain-mode orders (`masked = false`) publish the minimum zatoshi threshold.
 
-### Three Settlement Trust Modes (Shown Before Paying)
+### Three Settlement Trust Modes (All Active on Chain 97)
 
 | Mode | Settles By | What the Buyer Must Trust | Chain-97 Live Status |
 |---|---|---|---|
-| **`PayerEnforceable`** | Seller EIP-712 release (while `Open`) **OR** anyone's Groth16 `prove() -> finalize()` | Nothing about the seller once paid before the safe cutoff; Zcash PoW, RISC Zero, header relay. Once `Pending`, seller cannot front-run `finalize()`/`finalizeTo()` (`ZK-RT-05`). | **ZK proof path Inactive on Chain-97** (pre-NU8 placeholder `imageId` + standalone v3.0.0 verifier; full `PayerEnforceable` settlement verified in local Foundry/fork tests; mainnet/production requires Seam NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop) |
-| **`ProofOnly`** (`releaseAllowed = false`) | Groth16 `prove() -> finalize()` only | Same as `PayerEnforceable`; seller cannot release early or censor. | **Inactive on Chain-97** (same NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` prerequisite) |
-| **`OpenerTrusted`** (active on Chain-97) | Seller release only | Seller honesty (requires EOA or receiving-capable payee). | **Live & active on Chain-97** (`open` + `release` smoke verified on BSC Testnet) |
+| **`PayerEnforceable`** (default) | Seller EIP-712 release (while `Open`) **OR** anyone's Groth16 `prove() -> finalize()` | Nothing about the seller once paid before the safe cutoff; Zcash PoW, RISC Zero 3.1.0, header relay. Once `Pending`, seller cannot front-run `finalize()` (`ZK-RT-05`). | **LIVE & ACTIVE on Chain 97** |
+| **`ProofOnly`** (`releaseAllowed = false`) | Groth16 `prove() -> finalize()` only | Same as `PayerEnforceable`; seller cannot release early or censor. | **LIVE & ACTIVE on Chain 97** (Order #1 settled `PaymentProven`) |
+| **`OpenerTrusted`** | Seller release only | Seller honesty (requires EOA or receiving-capable payee). | **LIVE & ACTIVE on Chain 97** |
 
 ---
 
@@ -76,106 +89,74 @@ All figures trace directly to [`evidence.json`](evidence.json), [`docs/verify/CO
 
 | Suite / Benchmark | Result | Details |
 |---|---|---|
-| **Foundry Contracts** (`contracts/`) | **24/24 local (+ 4 fork = 28/28)** | 23 unit/fuzz/adversarial/Gate-4 regression tests + 1 invariant suite (`ZeckoutOrdersInvariantTest` of 4 invariants across 2,048 randomized calls, 0 reverts) + 4 BSC Testnet fork tests |
+| **Foundry Contracts** (`contracts/`) | **24/24 local + 5/5 BSC fork = 29/29** | 23 unit/fuzz/adversarial tests + 1 invariant suite (4 invariants, 2,048 calls, 0 reverts) + 5 BSC Testnet fork tests including live v2 Chain-97 NU8 Groth16 & replay assertions |
 | **Mutation Testing** (`contracts/scripts/run-mutations.py`) | **5/5 KILLED (100%)** | `ProofOnly` bypass, EIP-712 expiry, masked `M` exact check, anchor deadline, pending refund lock |
-| **Slither Static Analysis** | **0 genuine vulns** | 30 contracts, 102 detectors |
-| **Independent Red-Team -> Hardening** | **Gate-4 (8/8 C/H/M) + Gate-5 (H1/H2/H3/L1/L3) Fixed** | Full remediation of `ZK-RT-01`..`ZK-RT-12` and Gate-5 H1/H2/H3/L1/L3 in [`docs/REDTEAM-REPORT.md`](docs/REDTEAM-REPORT.md) |
-| **BSC Testnet Fork Gas (Pre-NU8 Seam Fixture)** | **237,811 gas** | Standalone RISC Zero 3.0.0 Groth16 runtime + `ZcashPaymentVerifier` on BSC Testnet fork; BLAKE2b F (`0x09`) **4,398 gas**. NU8 zkVM guest port + RISC Zero 3.1.0 `RiscZeroVerifierRouter` are `[plan]`. |
-| **Escrow Fast Path Gas** | **48,954 avg gas** | EIP-712 `releaseWithSig`; `open` **233,790 avg gas**; `finalize` **40,391 avg gas**; `MIN_STALL_GRACE = 24 hours` |
-| **TypeScript SDK** (`packages/sdk/`) | **18/18 PASS** | `tsc --noEmit` 0 errors; fail-closed A3 gate (`bscOpenFinalized=false`, mandatory `uivkDeriver` + `relayHealth`), immutable `verifiedSnapshot`, live clock expiry, strict ZIP 316/321 |
-| **Watcher & Keeper** (`services/watcher/`) | **8/8 PASS** | `tsc --noEmit` 0 errors; relay-header finality + double-SHA256 Merkle + ZIP 244/248 `blockCommitments` + mandatory `verifyTxBinding` hook (built-in `verifyDefaultTxBinding` checks synthetic `ZECKOUT_RAW_TX_V1` test envelope; production ZIP-244 + Rust `seam_payment::verify` Orchard decryption is a planned pluggable hook not bundled in this repo) + `receiverCommitment` (`ZK-RT-01`), atomic JSON state store, poll fault isolation, allowlist redaction. |
-| **Web Storefront & `<zeckout-checkout>`** (`apps/web/`) | **12/12 PASS** | `tsc --noEmit` 0 errors; live-clock A19 countdown, `SIMULATED DEMO RECEIPT` labeling, static `dist/` + standalone `dist/zeckout-element.js`, 0 external CDN |
-| **BSC Testnet Live Deployment & Smoke (Chain 97)** | **6 live contracts · 5/5 Sourcify `exact_match`** | `OpenerTrusted` release live & active (`open` `195,933 gas` -> `release` `54,606 gas`, `0.0001 tBNB`); `ZcashHeaderRelay.submitHeader` #4,488,000 (`658,920 gas`, Equihash + BLAKE2b `0x09`); `PayerEnforceable`/`ProofOnly` ZK proof path **Inactive on Chain-97** pending Seam NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop |
-| **Day-1 NU8 Testnet Shielded Tx** | **0.125 TAZ** | [`8f71f63e6cb9dcef7d7c93e66d4c192fca2ba3391e2a995daea4ede27bd63a49`](evidence.json) · height `4,758,582` · v6 · NU8 `0x42E13092` · Ironwood-only |
+| **Slither Static Analysis** | **0 genuine vulns** | Zero genuine findings across Zeckout contracts |
+| **Independent Red-Team -> Hardening** | **Gate-4/5 + v2 Opus 5.5 Red-Team Fixed** | Full remediation in [`docs/REDTEAM-REPORT.md`](docs/REDTEAM-REPORT.md), including pinned top-level `https://zeckout.sidecoo.com/verify.html#` (`public/_headers` sets `X-Frame-Options: DENY` on Cloudflare Pages / Netlify hosts), order-bound Rust CLI watcher verification, and path-stripped WASM |
+| **Live Chain-97 NU8 `prove()` / `finalize()` Gas** | **`349,890` / `91,475` gas** | Real Zcash NU8 masked payment verified by ownerless RISC Zero 3.1.0 (`0xe71e6620`) + `ZcashHeaderRelay` on BSC Testnet; BLAKE2b F (`0x09`) `4,398 gas` |
+| **TypeScript SDK + Rust/WASM UIVK** (`packages/sdk/`, `prover/uivk-wasm/`) | **19/19 PASS** | `tsc --noEmit` 0 errors; bundled 70KB `orchard 0.17` Rust/WASM Pallas UIVK deriver (`pk_d = [ivk] * DiversifyHash(d)`), fail-closed A3 gate, immutable `verifiedSnapshot`, live clock expiry, strict ZIP 316/321 |
+| **Watcher & Keeper** (`services/watcher/`) | **9/9 PASS** | `tsc --noEmit` 0 errors; native Rust `seam verify-witness` CLI delegation (`createSeamCliTxBindingVerifier`, identical Rust statement as zkVM guest), relay finality + Merkle + `blockCommitments`, atomic JSON store, at-most-once EIP-712 signer |
+| **Web Storefront, `verify.html` & `<zeckout-checkout>`** (`apps/web/`) | **13/13 PASS** | `tsc --noEmit` 0 errors; real WASM UIVK in checkout, downloadable `.zeckout-receipt.json`, independent `verify.html#`, live 5-layer Chain-97 `eth_call` attack lab, standalone `dist/zeckout-element.js`, 0 external CDN |
 
 ---
 
-## 5. Known Limitations, Trust Assumptions, Abuse Risks & Next Milestones
+## 5. Known Limitations, Trust Assumptions & Honest Operational Requirements
 
-- **Known Limitations:**
-  - **Chain-97 Live ZK Proof Path Status (`Inactive on Chain-97`):** On the live BSC Testnet (Chain 97) deployment today, **`OpenerTrusted` release is live and active**, whereas the **`PayerEnforceable` / `ProofOnly` ZK proof path is Inactive on Chain-97**: `RiscZeroGroth16Verifier` (`0xdDa3…974`) is standalone RISC Zero v3.0.0 (`selector 0x73c457ba`, retired by 3.1.0 due to soundness fixes and deployed without an emergency-stop `RiscZeroVerifierRouter`), `ZcashPaymentVerifier` pins Seam pre-NU8 placeholder `imageId 0x783f02ce…` while allowlisting NU8 `0x42E13092`, and `ZcashMaskedPaymentVerifier` pins risc0 3.1.0 `imageId 0x482f76d7…` against the v3.0.0 selector. Full `PayerEnforceable` settlement is verified in local Foundry/fork tests (`237,811 gas` on Seam's pre-NU8 fixture); mainnet/production requires Seam NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop.
-  - **Watcher TypeScript vs. Rust Boundary (Gate-5 H3):** The TypeScript watcher (`services/watcher/`) enforces BSC relay header finality + double-SHA256 Merkle inclusion + ZIP 244/248 `blockCommitments` + a fail-closed `verifyTxBinding` hook. The built-in default `verifyDefaultTxBinding` validates Zeckout's synthetic `ZECKOUT_RAW_TX_V1` test envelope (`BLAKE2b("ZeckoutTxBindV01", SHA256(rawTx))`, proving the watcher rejects tampered `{valueZatoshi, memo, receiver43}` against a bound `txid` in test harnesses), **not** live Zcash ZIP-244 binary transactions. Production Zcash ZIP-244 txid computation and Rust `seam_payment::verify` Orchard/Ironwood trial-decryption are a planned pluggable verifier hook (not bundled in this repo), and `LightwalletScanner` is a pluggable interface, not a bundled gRPC client or full node.
-  - **Browser WASM Pallas UIVK Deriver (`[plan]`):** `UivkReceiverDeriver` accepts `(uivk, expectedNetwork, diversifier11)` and fails closed if absent; the demo storefront uses a ZIP 316 test-vector deriver until the Rust/WASM `orchard` module is bundled.
-  - **Testnet Security:** Testnet proof of work provides no economic security; BSC Testnet contracts are not yet externally audited.
-  - **Relay Feeding Economics:** A continuous BSC Zcash header relay consumes ~626k gas/header (~0.22 tBNB/day at 0.1 gwei on testnet; ~3,456 headers/day on mainnet) and requires redundant feeders on mainnet.
-- **Trust Assumptions:** Opener-trusted mode relies on seller release; proof-capable modes rely on Zcash PoW (`minWork`), RISC Zero Groth16 soundness (requiring 3.1.0 `RiscZeroVerifierRouter` with emergency stop in production), honest relay checkpointing/feeding, and (if chosen by buyer) privacy of the selected prover and `lightwalletd` server. See [`THREAT-MODEL.md`](THREAT-MODEL.md) §3.
-- **Abuse Risks:** Zeckout neither adds nor removes compliance obligations parties already have. Selective disclosure is scoped per order via `(UIVK, salt)` rather than exposing an account-wide UFVK.
-- **Next Milestones:**
-  1. Complete the NU8 Rust zkVM guest port (v6/v7 Ironwood per [`docs/SPEC.md`](docs/SPEC.md) §7), deploy RISC Zero 3.1.0 `RiscZeroVerifierRouter` (with emergency stop) + a fresh checkpointed `ZcashHeaderRelay` at the live NU8 tip, and record a live end-to-end ZEC NU8 -> Groth16 `prove()` -> `finalize()` settlement on BSC Testnet.
-  2. Bundle the Rust/WASM `orchard` Pallas UIVK deriver and host the A3 verification UI inside a cross-origin `<iframe>` (or NoirWallet-native confirmation) for full A6 isolation against malicious merchant pages (`ZK-RT-12`).
-  3. Complete external smart-contract & zkVM security audit prior to any mainnet consideration.
+- **Prover Hardware Requirement (No Browser-Side zkVM Claim):** Generating a RISC Zero 3.1.0 Groth16 proof for emergency force-settlement (`prove()`) requires an NVIDIA GPU (CUDA) or delegated prover running `seam prove` + Docker/CUDA Groth16 wrap (our real NU8 masked Order #1 proof ran 69.47M cycles / 265 `po2=18` segments on a local RTX 3060 Ti in ~52 min STARK + ~7.8 min Docker Groth16 wrap because `orchard 0.17` requires `pasta_curves 0.6.4`, bypassing Seam's older `0.6.1` zkVM accelerator patch; rebasing that patch cuts cycle count ~5–8×). Normal merchant-online checkouts require **zero GPU** (48k gas EIP-712 release).
+- **Ownerless Verifier Policy:** `RiscZeroGroth16Verifier 3.1.0` (`0xB02f…19e6`) is deployed directly without an upgradeable admin router, preserving Zeckout's `no owner, no pause, no upgrade` guarantee. If a future RISC Zero vulnerability is disclosed, new orders migrate to a freshly deployed verifier contract (redeploy-on-bug policy).
+- **Testnet Security & Relay Feeding:** Testnet proof of work provides no economic security; contracts have not yet undergone a paid external audit. Proven Zcash anchors remain permanently readable on `ZcashHeaderRelay.bestChain` even when the testnet header feeder is idle.
+- **Third-Party Dependencies & Licenses:**
+  - Seam (MIT, upgraded in-house to Zcash NU8 `0x42E13092` / `zcash_primitives 0.32.1` / `orchard 0.17.0` / `TxVersion::V7` + `PoolType::PqTransparent` fix — upstream PR branch prepared)
+  - RISC Zero Ethereum Contracts `v3.1.0` (`Apache-2.0`, unmodified vendored source in `contracts/src/risc0/`)
+  - OpenZeppelin Contracts `5.7.0` (`MIT`)
+  - `@rhea-finance/zcash-wallet-adapter@0.2.12` (`NoirZcashWalletAdapter`; upstream npm package currently declares no explicit `license` field)
+  - `viem`, `@noble/hashes`, `qrcode`, `react`, `vite`, `vitest`, `Foundry` (MIT / Apache-2.0)
+- **Voluntary Demo Disclosure (SPEC G16):** The Zcash testnet demo payment records in [`evidence.json`](evidence.json) belong to a disposable demo wallet disclosed voluntarily so judges can audit the end-to-end flow; real Zeckout orders never reveal Zcash txids on BSC.
 
 ---
 
 ## 6. Drop-In Merchant Integration (8 Lines)
 
-Build the standalone Web Component bundle with `cd apps/web && npm run build` (outputs both the static storefront in `dist/` and `dist/zeckout-element.js`), pre-wired to the live BSC Testnet `ZeckoutOrders` contract (`0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF`). Use `mode="OpenerTrusted"` for live Chain-97 usage today (`PayerEnforceable` requires Seam NU8 guest `imageId` + RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop):
+Build the standalone Web Component bundle with `cd apps/web && npm run build` (outputs `dist/index.html`, `dist/verify.html`, and `dist/zeckout-element.js`), pre-wired to live v2 Chain-97 `ZeckoutOrders` (`0x3b25cDec0D652923921B34a9D5Cc261955f2B56b`):
 
 ```html
 <script type="module" src="./zeckout-element.js"></script>
 <zeckout-checkout
   product-id="bep20-quota"
-  mode="OpenerTrusted"
+  mode="PayerEnforceable"
   data-chain-id="97"
-  data-contract="0xE13F97DF5Ad1F5E214286595b6F5C6008F8589eF"
+  data-contract="0x3b25cDec0D652923921B34a9D5Cc261955f2B56b"
   data-zcash-network="testnet"
 ></zeckout-checkout>
 ```
 
 ---
 
-## 7. Simulated / Testnet / Self-Operated Component Disclosure
-
-- **Simulated Components (Web Demo):** The hosted storefront catalog (`apps/web/src/data/catalog.ts`), the Demo Testnet NoirWallet Provider fallback (when `window.noir` is absent; explicitly badged `SIMULATED DEMO RECEIPT`), the ZIP 316 test-vector UIVK deriver, and the interactive Watcher-Off Force-Settle Lab are browser simulations exercising the real `@zeckout/sdk` logic without live RPC broadcasts.
-- **Testnet / Self-Operated Components:** Watcher, keeper, header feeder, public prover, verifier deployments (unmodified RISC Zero 3.0.0 source), and demo storefront are self-operated testnet components.
-- **Voluntary Demo Disclosure (SPEC G16):** The Day-1 Zcash testnet faucet txid (`8f71f63e...`) belongs to a disposable demo account disclosed solely for verification.
-
----
-
-## 8. Shared Underlying Components, Third-Party Dependencies & AI Disclosure
-
-- **Shared Components Across Submissions:** None of Zeckout's Solidity contracts, TypeScript SDK, watcher/keeper, or `<zeckout-checkout>` Web Component code is shared with other hackathon submissions; only the top-level documentation conventions (`THREAT-MODEL.md`, `visibility.json`, `evidence.json`) follow a common reporting schema.
-- **Third-Party Dependencies & Licenses:**
-  - Seam `main` HEAD (`ce78b77`, post-`v0.2.0` Unreleased — `ZcashHeaderRelay` / `ZcashEquihash` / `ZcashPow` / `ShieldedPaymentEscrow` & verifier patterns, MIT, cited per file)
-  - RISC Zero Groth16 Verifier 3.0.0 (`Apache-2.0`, standalone Chain-97 testnet deployment; retired by 3.1.0 — production requires RISC Zero 3.1.0 `RiscZeroVerifierRouter` with emergency stop)
-  - OpenZeppelin Contracts `5.7.0` (`MIT`)
-  - `@rhea-finance/zcash-wallet-adapter@0.2.12` (`NoirZcashWalletAdapter`, MIT)
-  - `viem`, `@noble/hashes`, `qrcode`, `react`, `vite`, `vitest`, `Foundry` (MIT / Apache-2.0)
-- **AI Assistance & Demo Narration Disclosure:** AI coding assistants were used during specification, implementation, and security review; any spoken narration in the submitted demo video uses AI-generated voiceover.
-
----
-
-## 9. Reproduce & Verify Locally
+## 7. Reproduce & Verify Locally
 
 ### Prerequisites
 - **Node.js:** `>= 22` (tested on `v24.22.1`) & `npm >= 11`
 - **Foundry:** `forge >= 1.8.6` (`solc 0.8.28`, EVM `cancun`)
 - **Python:** `>= 3.10` (for `contracts/scripts/run-mutations.py`)
-
-### Environment Variables (Names Only — No Secrets Committed)
-- Contract deployment (`contracts/script/DeployZeckout.s.sol`): `ZECKOUT_RELAY`, `ZECKOUT_RISC0_VERIFIER`, `ZECKOUT_PLAIN_IMAGE_ID`, `ZECKOUT_MASKED_IMAGE_ID`, `ZECKOUT_MIN_WORK`, `ZECKOUT_FINALIZE_DEPTH`, `ZECKOUT_FINALIZE_DELAY`, `ZECKOUT_PROVE_GRACE`, `ZECKOUT_STALL_GRACE`
-- Mutation script (`contracts/scripts/run-mutations.py`): `FORGE_BIN` (optional override; auto-detects `forge` from `PATH`)
-- Watcher config (`services/watcher/src/config.ts`): `LIGHTWALLETD_URL`, `BSC_RPC_URL`
+- **Optional (rebuilding WASM / zkVM):** Rust `1.99+` with `wasm32-unknown-unknown`, RISC Zero `rzup` (`3.1.0`), CUDA 12.8 + Docker
 
 ### Commands
 
 ```bash
-# 1. Smart contracts (Foundry: 24/24 local tests [23 unit/fuzz + 1 invariant suite of 4 invariants] + 5/5 mutation kill rate)
+# 1. Smart contracts (24/24 local + 5/5 mutation kill rate + 5/5 live Chain-97 fork tests)
 cd contracts
 forge test --no-match-path "test/*Fork*.t.sol" -vv
 python scripts/run-mutations.py
+forge test --match-contract BscTestnetForkTest --fork-url https://bsc-testnet-rpc.publicnode.com -vv
 
-# Optional BSC Testnet fork tests (4/4; requires public BSC Testnet RPC)
-forge test --match-contract BscTestnetForkTest --fork-url https://data-seed-prebsc-1-s1.bnbchain.org:8545 -vv
-
-# 2. TypeScript SDK (18/18) & Watcher (8/8)
+# 2. TypeScript SDK (19/19 incl. real orchard 0.17 WASM) & Watcher (9/9 incl. seam CLI verifier)
 cd ..
 npm install
 npm run typecheck
 npm run build
 npm test
 
-# 3. Web storefront, <zeckout-checkout> (12/12) & static dist/ + zeckout-element.js build
+# 3. Web storefront, independent verify.html, live 5-layer Chain-97 lab & <zeckout-checkout> (13/13)
 cd apps/web
 npm install
 npm run typecheck
@@ -186,10 +167,11 @@ npm run preview
 
 ---
 
-## 10. Repository Map
+## 8. Repository Map
 
-- [`contracts/`](contracts/) — `ZeckoutOrders.sol` (24h `MIN_STALL_GRACE`, `Pending` release lock, under-gas notify guard), `ZcashFinalityGate.sol`, `ZcashPaymentVerifier.sol`, `ZcashMaskedPaymentVerifier.sol`, `relay/ZcashHeaderRelay.sol` + `ZcashEquihash.sol` + `ZcashPow.sol` (vendored from Seam `main` HEAD `ce78b77`, post-`v0.2.0` Unreleased, MIT), deploy scripts (`DeployRelay.s.sol`, `DeployZeckout.s.sol`), BSC Testnet broadcast records (`broadcast/*/97/`), Foundry unit/invariant/fork tests, and mutation harness.
-- [`packages/sdk/`](packages/sdk/) — `@zeckout/sdk`: strict ZIP 316 Bech32m + F4Jumble Orchard-only UA & UIVK parser, 64-bit amount masking (`M = (Z + R) mod 2^64`), fail-closed SPEC §3 A3 verifier, immutable `verifiedSnapshot`, live-clock `ZeckoutNoirClient`, and hardened ZIP 321 fallback.
-- [`services/watcher/`](services/watcher/) — `@zeckout/watcher`: pluggable `LightwalletScanner` and `verifyTxBinding` interfaces, relay-header finality + double-SHA256 Merkle & ZIP 244/248 `blockCommitments` + fail-closed `verifyDefaultTxBinding` test-envelope check (`ZECKOUT_RAW_TX_V1`; production ZIP-244 + Rust `seam_payment::verify` hook planned/not bundled) + `receiverCommitment` verifier, atomic JSON state store, live on-chain status check, at-most-once EIP-712 signer with expiry recovery, deduplicating keeper, and allowlist log redactor.
-- [`apps/web/`](apps/web/) — Static Vite + React + TypeScript storefront, standalone `<zeckout-checkout>` Shadow DOM custom element (`dist/zeckout-element.js`), interactive Watcher-Off Force-Settle Lab, Privacy Inspector (`visibility.json` + Binance-Peg ZEC 11-day leak charts), and Verification Ledger (`evidence.json`).
+- [`contracts/`](contracts/) — `ZeckoutOrders.sol`, `ZcashFinalityGate.sol`, `ZcashPaymentVerifier.sol`, `ZcashMaskedPaymentVerifier.sol`, `relay/ZcashHeaderRelay.sol` + `ZcashEquihash.sol` + `ZcashPow.sol`, unmodified `risc0/` v3.1.0 Groth16 verifier (`0xe71e6620`), deploy scripts (`DeployRisc0Verifier310.s.sol`, `DeployRelay.s.sol`, `DeployZeckout.s.sol`), NU8 checkpoint config (`config/testnet-checkpoint-nu8-v2.json`), broadcast logs (`broadcast/*/97/`), Foundry unit/invariant/fork tests, and mutation harness.
+- [`prover/uivk-wasm/`](prover/uivk-wasm/) — Pure Rust `orchard 0.17` `wasm32-unknown-unknown` crate (70 KB) performing real Pallas curve `pk_d = [ivk] * DiversifyHash(d)` derivation with zero CDN fetches.
+- [`packages/sdk/`](packages/sdk/) — `@zeckout/sdk`: embedded `orchard 0.17` WASM UIVK deriver (`createWasmUivkDeriver`), strict ZIP 316 Bech32m + F4Jumble Orchard-only UA/UIVK parser, 64-bit amount masking (`M = (Z + R) mod 2^64`), fail-closed A3 verifier, immutable `verifiedSnapshot`, live-clock `ZeckoutNoirClient`, and hardened ZIP 321 fallback.
+- [`services/watcher/`](services/watcher/) — `@zeckout/watcher`: native Rust `seam verify-witness` CLI delegation (`createSeamCliTxBindingVerifier`), relay-header finality + Merkle + ZIP 244/248 `blockCommitments`, atomic JSON store, at-most-once EIP-712 signer, deduplicating keeper, and allowlist redaction.
+- [`apps/web/`](apps/web/) — Static Vite + React + TypeScript storefront, top-level independent [`verify.html`](apps/web/verify.html) (fragment-only `#<base64url>` + `.zeckout-receipt.json` + `X-Frame-Options: DENY`), Live 5-Layer Chain-97 `eth_call` Attack Lab, standalone `<zeckout-checkout>` Shadow DOM element (`dist/zeckout-element.js`), Privacy Inspector (`visibility.json` + Binance-Peg ZEC leak charts), and Verification Ledger (`evidence.json`).
 - [`docs/SPEC.md`](docs/SPEC.md) · [`THREAT-MODEL.md`](THREAT-MODEL.md) · [`visibility.json`](visibility.json) · [`evidence.json`](evidence.json) · [`docs/verify/CORE-SDK-VERIFY.md`](docs/verify/CORE-SDK-VERIFY.md) · [`docs/REDTEAM-REPORT.md`](docs/REDTEAM-REPORT.md) · [`LICENSE`](LICENSE)

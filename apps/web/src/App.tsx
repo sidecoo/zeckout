@@ -40,7 +40,7 @@ export function App() {
               </a>
             ))}
             <a
-              href="https://github.com/boowenchen/zeckout"
+              href="https://github.com/sidecoo/zeckout"
               target="_blank"
               rel="noreferrer"
               data-testid="repo-link-header"
@@ -108,16 +108,16 @@ export function App() {
             <aside className="hero-telemetry" aria-label="Measured on-chain and SDK verification summary">
               <div className="hero-telemetry__header">
                 <span>Measured Verification Telemetry</span>
-                <span className="badge badge--jade">Core Verified · NU8 Guest [plan]</span>
+                <span className="badge badge--jade">NU8 Groth16 3.1.0 Live on Chain 97</span>
               </div>
               <div className="telemetry-grid">
                 <div className="telemetry-cell">
-                  <span className="telemetry-cell__label">Groth16 Verify (Pre-NU8 Fork)</span>
+                  <span className="telemetry-cell__label">Live NU8 prove() on Chain 97</span>
                   <span className="telemetry-cell__value telemetry-cell__value--amber">
-                    {MEASURED_BENCHMARKS.bscGroth16VerifierGas.toLocaleString()} gas
+                    {MEASURED_BENCHMARKS.bscLiveProveGas.toLocaleString()} gas
                   </span>
                   <span className="telemetry-cell__sub">
-                    RISC Zero 3.0.0 · BLAKE2b {MEASURED_BENCHMARKS.bscBlake2bPrecompileGas.toLocaleString()} gas
+                    RISC Zero 3.1.0 (0xe71e6620) · finalize {MEASURED_BENCHMARKS.bscLiveFinalizeGas.toLocaleString()} gas
                   </span>
                 </div>
                 <div className="telemetry-cell">
@@ -163,13 +163,15 @@ export function App() {
               not economic security.
             </p>
             <p style={{ margin: 0 }}>
-              Self-operated demo stack: watcher, keeper, header feeder, public prover, standalone
-              RISC Zero 3.0.0 testnet verifier (retired by 3.1.0; Chain-97{' '}
-              <code>PayerEnforceable</code> ZK proof path is Inactive pending Seam NU8 guest{' '}
-              <code>imageId</code> + RISC Zero 3.1.0 <code>RiscZeroVerifierRouter</code> with
-              emergency stop), and demo storefront. Third-party components: Seam{' '}
-              <code>main</code> HEAD (<code>ce78b77</code>, post-v0.2.0 Unreleased, MIT), RISC Zero,
-              and <code>@rhea-finance/zcash-wallet-adapter</code> (NoirWallet).
+              Self-operated demo stack: watcher (delegating native witness checks to Rust{' '}
+              <code>seam verify-witness</code>), header relay feeder, local RTX 3060 Ti prover
+              (force-settle proving requires an NVIDIA GPU or delegated prover; zero browser-side
+              zkVM proving), immutable ownerless RISC Zero v3.1.0 Groth16 verifier (
+              <code>0xe71e6620</code>, zero admin/pause key — redeploy-on-bug policy), and demo
+              storefront + independent <code>verify.html</code> page. Third-party components: Seam
+              upgraded to NU8 (MIT), RISC Zero v3.1.0, and{' '}
+              <code>@rhea-finance/zcash-wallet-adapter</code> (NoirWallet, license undeclared in npm
+              package metadata).
             </p>
           </div>
           <div>
@@ -178,12 +180,12 @@ export function App() {
               <li>
                 Repository:{' '}
                 <a
-                  href="https://github.com/boowenchen/zeckout"
+                  href="https://github.com/sidecoo/zeckout"
                   target="_blank"
                   rel="noreferrer"
                   data-testid="repo-link-footer"
                 >
-                  https://github.com/boowenchen/zeckout
+                  https://github.com/sidecoo/zeckout
                 </a>{' '}
                 · Live Site:{' '}
                 <a href="https://zeckout.sidecoo.com" target="_blank" rel="noreferrer">

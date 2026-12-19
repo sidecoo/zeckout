@@ -92,6 +92,7 @@ export type TxBindingVerifier = (
   rawTx: Uint8Array,
   hit: CompactBlockHit,
   note: DecryptedNote,
+  order?: WatchedOrder,
 ) => boolean | Promise<boolean>;
 
 export interface RelayHeaderState {
