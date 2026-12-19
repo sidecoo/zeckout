@@ -147,6 +147,13 @@
     "at": "2026-12-19T12:58:25Z"
   },
   {
+    "kind": "tx",
+    "chain": "bsc-testnet",
+    "ref": "0xbec60bb102e6c126f3b089afe772fda872d7f251bd8780028942ba2ad3150416",
+    "what": "Live ZeckoutOrders.prove() on BSC Testnet (Chain 97, block 149395134, 349,748 gas): verified real Zcash NU8 shielded Ironwood plain payment (0.002 TAZ, mined block #4,762,305, anchor #4,762,306, 69,074,944 cycles, RTX 3060 Ti 2,247.5s + Docker Groth16 403.5s) via ZcashPaymentVerifier (0x3b40eD34...b6A3, imageId 0xf3ccc7f7...6c7d, selector 0xe71e6620) for PayerEnforceable Order #2 (0x78a71ca0...dd84) and intentionally kept Order #2 Pending so opener refund() live-reverts SettlementIsPending (0x8d4c50e5)",
+    "at": "2026-12-19T13:43:00Z"
+  },
+  {
     "kind": "test",
     "chain": "cross-chain",
     "ref": "packages/sdk/src/uivkWasm.ts",

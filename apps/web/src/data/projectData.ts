@@ -144,7 +144,7 @@ export const LIVE_BSC_TESTNET_CONTRACTS: readonly LiveContractDeployment[] = [
   },
   {
     name: 'ZcashPaymentVerifier',
-    role: 'DEPLOYED & VERIFIED on Chain 97 — pins real NU8 plain guest imageId (0xf3ccc7f7…6c7d), RISC Zero 3.1.0 selector 0xe71e6620, and NU8 branch 0x42E13092 (journal v1; first live plain proof Order #2 in progress)',
+    role: 'ACTIVE & PROVEN on Chain 97 — pins real NU8 plain guest imageId (0xf3ccc7f7…6c7d), RISC Zero 3.1.0 selector 0xe71e6620, and NU8 branch 0x42E13092 (journal v1; live Order #2 proven & locked Pending)',
     address: '0x3b40eD345572Cd2A89318a15F9a79C8E77A4b6A3',
     deployTx: '0x526fa850c4f778638c8dd3edb7dd88e3606aeb265f2df264af781b8933d9f49d',
     verification: 'Sourcify exact_match',
@@ -193,9 +193,14 @@ export const LIVE_BSC_TESTNET_SMOKE_TXS = [
     detail: '349,890 gas · Verified real Zcash NU8 Ironwood 0.003 TAZ proof (0xe71e6620) & locked order Pending',
   },
   {
-    label: 'ZeckoutOrders.finalize (Settled PaymentProven)',
+    label: 'ZeckoutOrders.finalize (Order #1 · Settled PaymentProven)',
     txHash: '0x51988c39d77da45701b41594048e092b038bbc700c479fd2b6ed6614c6d2d2a7',
     detail: '91,475 gas · Trustlessly settled Order #1 -> Settled(PaymentProven) & delivered 0.0001 tBNB to payee',
+  },
+  {
+    label: 'ZeckoutOrders.prove (Order #2 · Plain NU8 · Live Pending)',
+    txHash: '0xbec60bb102e6c126f3b089afe772fda872d7f251bd8780028942ba2ad3150416',
+    detail: '349,748 gas · Verified real NU8 0.002 TAZ plain proof (0xf3ccc7f7…6c7d); kept Pending so refund() reverts SettlementIsPending (0x8d4c50e5)',
   },
 ] as const;
 

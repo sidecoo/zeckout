@@ -199,5 +199,13 @@ contract BscTestnetForkTest is Test {
             )
         );
         ZeckoutOrders(liveOrders).prove(order3Id, journal1, seal1);
+
+        // 6. Live Order #2 (plain NU8 ZcashPaymentVerifier) is Pending and blocks opener refund() with SettlementIsPending (0x8d4c50e5)
+        bytes32 order2Id = 0x78a71ca0d779b6e0409915c3b5ffe75e8b0041d502c0576858b2b3177dffdd84;
+        IZeckoutOrders.Order memory o2 = ZeckoutOrders(liveOrders).order(order2Id);
+        assertEq(uint8(o2.status), uint8(IZeckoutOrders.Status.Pending), "Order #2 not Pending");
+        vm.prank(o2.opener);
+        vm.expectRevert(abi.encodeWithSelector(bytes4(0x8d4c50e5), order2Id));
+        ZeckoutOrders(liveOrders).refund(order2Id);
     }
 }
