@@ -3,6 +3,7 @@ export * from './config.js';
 export * from './redaction.js';
 export * from './inclusion.js';
 export * from './seamCliVerifier.js';
+export * from './zeroIndexer.js';
 export * from './store.js';
 export * from './signer.js';
 export * from './watcher.js';

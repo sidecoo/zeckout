@@ -16,6 +16,10 @@ import { createMemoryLogger, type SafeLogger } from './redaction.js';
 import type { ReleaseSigner } from './signer.js';
 import type { WatcherStateStore } from './store.js';
 import {
+  createZeroIndexerCrossCheckedScanner,
+  type ZeroIndexerCrossCheckedScannerOptions,
+} from './zeroIndexer.js';
+import {
   NU8_BRANCH_ID,
   type CompactBlockHit,
   type DecryptedNote,
@@ -39,6 +43,11 @@ export interface ZeckoutWatcherConfig {
   /** Validity TTL in seconds for generated EIP-712 Release signatures. Default 900s. */
   releaseTtlSeconds?: number;
   scanner: LightwalletScanner;
+  /**
+   * Optional Shielded Labs Zero-Indexer v0.2.0 same-height dual-source tip guard (THREAT-MODEL A15).
+   * When set, `ZeckoutWatcher` automatically wraps `scanner` in `ZeroIndexerCrossCheckedScanner`.
+   */
+  zeroIndexerGuard?: ZeroIndexerCrossCheckedScannerOptions;
   relayReader: RelayInclusionReader;
   signer: ReleaseSigner;
   /** Optional durable atomic state store surviving process crash/restart (ZK-RT-06). */
@@ -82,6 +91,9 @@ export class ZeckoutWatcher {
   private readonly orders = new Map<string, WatchedOrder>();
 
   constructor(config: ZeckoutWatcherConfig) {
+    const effectiveScanner = config.zeroIndexerGuard
+      ? createZeroIndexerCrossCheckedScanner(config.scanner, config.zeroIndexerGuard)
+      : config.scanner;
     this.cfg = {
       chainId: config.chainId,
       verifyingContract: normalizeAddress(config.verifyingContract),
@@ -89,7 +101,7 @@ export class ZeckoutWatcher {
       allowedBranchIds: config.allowedBranchIds ?? [NU8_BRANCH_ID],
       allowedTxVersions: config.allowedTxVersions ?? [6, 7],
       releaseTtlSeconds: config.releaseTtlSeconds ?? 900,
-      scanner: config.scanner,
+      scanner: effectiveScanner,
       relayReader: config.relayReader,
       signer: config.signer,
       ...(config.stateStore ? { stateStore: config.stateStore } : {}),

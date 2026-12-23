@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  stripToOrchardOnlyUa,
   verifyCheckoutOrder,
   ZeckoutNoirClient,
   type CheckoutVerificationResult,
@@ -266,6 +267,15 @@ export function CheckoutWidget({
     [verification],
   );
 
+  const strippedUaPreview = useMemo(() => {
+    if (!errorCodes.has('UA_NOT_ORCHARD_ONLY')) return null;
+    try {
+      return stripToOrchardOnlyUa(activeBundle.payload.receiverUa, activeBundle.payload.zcashNetwork);
+    } catch {
+      return null;
+    }
+  }, [errorCodes, activeBundle.payload.receiverUa, activeBundle.payload.zcashNetwork]);
+
   const payEnabled = Boolean(verification?.payEnabled);
   const modeInfo = TRUST_MODE_COPY[selectedMode];
   const hasInjectedNoir =
@@ -500,6 +510,28 @@ export function CheckoutWidget({
                   </li>
                 ))}
               </ul>
+              {strippedUaPreview && (
+                <div
+                  data-testid="zip316-strip-preview"
+                  style={{
+                    marginTop: '0.5rem',
+                    paddingTop: '0.5rem',
+                    borderTop: '1px solid rgba(255,255,255,0.18)',
+                    fontSize: '0.76rem',
+                  }}
+                >
+                  <strong>ZIP 316 Transparent-Receiver Sanitizer (60/60 Official Vectors):</strong>{' '}
+                  Stripped typecodes{' '}
+                  <code>
+                    {strippedUaPreview.strippedTypecodes
+                      .map((c) => `0x${c.toString(16).padStart(2, '0')}`)
+                      .join(', ')}
+                  </code>{' '}
+                  -&gt; pure Orchard UA{' '}
+                  <code>{truncateHex(strippedUaPreview.address, 16, 10)}</code> (merchant must
+                  re-open order with an Orchard-only UA before A3 unlocks).
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -521,7 +553,7 @@ export function CheckoutWidget({
 
           <div className="zk-net-row">
             <span>
-              NoirWallet Adapter Network Check (
+              NoirWallet Adapter <code>0.2.13</code> (
               {hasInjectedNoir ? 'Extension detected' : 'Demo testnet provider'})
             </span>
             <div className="zk-net-toggle" role="group" aria-label="NoirWallet network">

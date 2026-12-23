@@ -159,5 +159,19 @@
     "ref": "packages/sdk/src/uivkWasm.ts",
     "what": "v2 full test & red-team suite (2026-12-19): Foundry 29/29 PASS (24 local + 5 live BSC Testnet fork incl. v2 live NU8 Groth16 & exact error selectors), 5/5 mutations KILLED (100%), @zeckout/sdk 19/19 PASS (71 KB path-stripped orchard 0.17 Rust/WASM Pallas UIVK), @zeckout/watcher 9/9 PASS (order-bound native Rust seam verify-witness CLI delegation), apps/web 13/13 PASS (independent verify.html# pinned to canonical Chain-97 contract + Live 5-Layer Chain-97 Attack Lab with exact selector checks)",
     "at": "2026-12-19T12:59:00Z"
+  },
+  {
+    "kind": "benchmark",
+    "chain": "zcash-testnet",
+    "ref": "prover/pasta-curves-0.6.4-zkvm/pasta_curves-0.6.4-risc0-bigint2.patch",
+    "what": "v3 RISC Zero 3.1.0 zkVM acceleration: rebased bigint2 field-arithmetic patch onto pasta_curves 0.6.4 (136/136 native Rust tests pass; risc0-bigint2 1.4.14 locked in both NU8 guests). Measured on real Chain-97 Order #1 NU8 masked witness (0.003 TAZ, #4,762,302): 16,341,422 user cycles / 21,495,808 padded po2=18 prover cycles (82 segments vs v2 265), RTX 3060 Ti CUDA succinct STARK prove in 360.9s (6.02 min vs v2 3,111.6s = 8.62x wall-clock speedup, verified 223,610B receipt), byte-for-byte identical ABI journal; v3 imageIds 0xf133ed87...0796 (masked) & 0xfadfa5d5...6374 (plain) stratified cleanly without breaking live v2 Chain-97 contracts",
+    "at": "2026-12-23T16:10:00Z"
+  },
+  {
+    "kind": "test",
+    "chain": "cross-chain",
+    "ref": "scripts/verify-live.mjs",
+    "what": "v3 full verification suite (2026-12-23, post Opus 5.5 hardening): zero-wallet npm run verify:live 21/21 PASS against live Chain 97 (6/6 Sourcify tier-checked contracts, 18 consecutive NU8 Equihash headers #4,762,290..#4,762,308 matched against pinned checkpoint/anchor/tip hashes, Order #1 Settled(PaymentProven) + live Groth16 + 0x439cc0cd tamper revert, Order #2 Pending + 0x8d4c50e5 refund lock, Order #3 0x0a85dcc5 replay block) + live Shielded Labs Zero-Indexer v0.2.0 same-height dual-source gRPC-Web consensus (GetBlock(minHeight) hash+prevHash across zero.zec.rocks ECC LightWalletD/Zebra vs shield.fastz.cash Ztreamer/Zakura, NU8 0x42e13092, vendorDiversity=true); Foundry 36/36 PASS (incl. 7/7 ZeckoutPayable.sol opener-enforced push+pull & anti-spoofing tests) + 5/5 mutations KILLED; @zeckout/sdk 28/28 PASS (60/60 official ZIP-316 vectors transparent stripping + hardened Zero-Indexer + @rhea-finance/zcash-wallet-adapter@0.2.13); @zeckout/watcher 13/13 PASS (ZeckoutWatcherConfig.zeroIndexerGuard); apps/web 14/14 PASS",
+    "at": "2026-12-23T16:30:00Z"
   }
 ]

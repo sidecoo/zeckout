@@ -100,7 +100,7 @@ export function EmbedAndEvidence() {
                   {MEASURED_BENCHMARKS.foundryLocalTests}/{MEASURED_BENCHMARKS.foundryLocalTests}
                 </span>
                 <span className="telemetry-cell__sub">
-                  23 unit + 1 inv suite (4 invariants) = 24 local (+ {MEASURED_BENCHMARKS.foundryBscForkTests} fork = {MEASURED_BENCHMARKS.foundryTotalTests})
+                  30 unit (incl. ZeckoutPayable) + 1 inv suite = 31 local (+ {MEASURED_BENCHMARKS.foundryBscForkTests} fork = {MEASURED_BENCHMARKS.foundryTotalTests})
                 </span>
               </div>
               <div className="telemetry-cell">
@@ -116,7 +116,7 @@ export function EmbedAndEvidence() {
                   {MEASURED_BENCHMARKS.sdkTests} + {MEASURED_BENCHMARKS.watcherTests}
                 </span>
                 <span className="telemetry-cell__sub">
-                  {MEASURED_BENCHMARKS.sdkTests} @zeckout/sdk (WASM UIVK) · {MEASURED_BENCHMARKS.watcherTests} @zeckout/watcher (Seam CLI)
+                  {MEASURED_BENCHMARKS.sdkTests} @zeckout/sdk (60/60 ZIP-316 + Zero-Indexer) · {MEASURED_BENCHMARKS.watcherTests} @zeckout/watcher
                 </span>
               </div>
             </div>

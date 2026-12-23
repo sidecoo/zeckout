@@ -397,6 +397,33 @@ describe('Zeckout Web — <zeckout-checkout> Custom Element & Watcher-Off Lab', 
     expect(container.textContent).toContain(bundle.payload.orderId.slice(0, 14));
     window.location.hash = '';
   });
+
+  it('v3 upgrades: CheckoutWidget renders 0.2.13 Secure Vault label & ZIP-316 sanitizer preview on mixed UA; LiveChain97Lab renders Zero-Indexer v0.2.0 switcher', async () => {
+    const container = mount(
+      <CheckoutWidget
+        productId="bep20-quota"
+        initialTamper="multi-receiver-ua"
+        nowSeconds={1_799_990_000}
+      />,
+    );
+    await flushEffects(8);
+
+    expect(container.textContent).toContain('0.2.13');
+    const preview = container.querySelector('[data-testid="zip316-strip-preview"]')?.textContent ?? '';
+    expect(preview).toContain('ZIP 316 Transparent-Receiver Sanitizer');
+    expect(preview).toContain('utest1');
+    expect((container.querySelector('[data-testid="pay-noirwallet-btn"]') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+
+    const labContainer = mount(<WatcherOffLab />);
+    await flushEffects(2);
+    expect(labContainer.querySelector('[data-testid="zero-indexer-panel"]')).toBeTruthy();
+    expect(labContainer.querySelector('[data-testid="zero-source-dual"]')).toBeTruthy();
+    expect(labContainer.querySelector('[data-testid="zero-source-zero-zec-rocks"]')).toBeTruthy();
+    expect(labContainer.querySelector('[data-testid="zero-source-shield-fastz-cash"]')).toBeTruthy();
+    expect(labContainer.textContent).toContain('ZeckoutPayable.sol');
+  });
 });
 
 describe('Zeckout Web — Zero External CDN & Zero AI Slop Hygiene Gate', () => {

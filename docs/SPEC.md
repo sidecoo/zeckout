@@ -105,10 +105,11 @@ flowchart LR
 | Payment verifiers (`ZcashPaymentVerifier`, `ZcashMaskedPaymentVerifier`) | Seam Solidity, NU8 branch `0x42E13092` | **LIVE & ACTIVE on Chain 97** (`0x3b40…b6A3` / `0x62c8…3168`, Sourcify `exact_match`), pinning real NU8 RISC Zero 3.1.0 guest `imageId`s (`0xf3ccc7f7…6c7d` / `0x738bfeae…de1e`, selector `0xe71e6620`) [measured] |
 | Payment guests and statement | Seam, **upgraded to NU8 and v6/v7 Ironwood** (`PoolType::PqTransparent` fix), upstream PR ready | **DONE & PROVEN** — real NU8 masked payment (`0.003 TAZ`) proven on RTX 3060 Ti + Docker Groth16 wrap and settled live on Chain 97 (`Settled(PaymentProven)`) [measured] |
 | `RiscZeroGroth16Verifier` | Official unmodified `risc0-ethereum` v3.1.0 (`0xe71e6620`, ownerless, zero admin keys) | **LIVE on Chain 97** (`0xB02f…19e6`, Sourcify `exact_match`, `1,179,967 gas`); redeploy-on-bug policy [measured] |
-| `ZeckoutOrders` | ours | **LIVE on Chain 97** (`0x3b25cD…B56b`, Sourcify `exact_match`; `prove` `349,890 gas`, `finalize` `91,475 gas`, 29/29 Foundry tests, 5/5 mutations killed) [measured] |
-| Watcher & keeper | ours (`services/watcher/`, delegating native checks to Rust `seam verify-witness`) | **DONE** (9/9 Vitest PASS) [measured] |
-| `@zeckout/sdk`, `prover/uivk-wasm`, `<zeckout-checkout>` | ours (bundled 70 KB `orchard 0.17` Rust/WASM Pallas UIVK deriver + NoirWallet adapter) | **DONE** (19/19 SDK tests PASS, `dist/zeckout-element.js` built) [measured] |
-| Demo store, `verify.html#`, Live 5-Layer Chain-97 Lab, Privacy Inspector | ours, static, zero external CDN | **DONE** (13/13 Vitest PASS, `dist/index.html` + `dist/verify.html` built) [measured] |
+| `ZeckoutOrders` & `ZeckoutPayable` | ours | **LIVE on Chain 97** (`ZeckoutOrders` `0x3b25cD…B56b`, Sourcify `exact_match`; `prove` `349,890 gas`, `finalize` `91,475 gas`; + `ZeckoutPayable.sol` opener-enforced push+pull merchant base; **36/36 Foundry tests** [31 local + 5 fork], **5/5 mutations killed**) [measured] |
+| Watcher & keeper | ours (`services/watcher/`, Rust `seam verify-witness` CLI delegation + `ZeckoutWatcherConfig.zeroIndexerGuard`) | **DONE** (**13/13 Vitest PASS**) [measured] |
+| `@zeckout/sdk`, `prover/uivk-wasm`, `prover/pasta-curves-0.6.4-zkvm`, `<zeckout-checkout>` | ours (bundled 70 KB `orchard 0.17` WASM UIVK, 60/60 ZIP-316 transparent stripper, Zero-Indexer v0.2.0 gRPC-Web client, `@rhea-finance/zcash-wallet-adapter@0.2.13`, `pasta_curves 0.6.4` `8.62×` GPU patch) | **DONE** (**28/28 SDK tests PASS**, `dist/zeckout-element.js` built) [measured] |
+| Demo store, `verify.html#`, Live 5-Layer Chain-97 Lab, Zero-Indexer Panel, Privacy Inspector | ours, static, zero external CDN | **DONE** (**14/14 Vitest PASS**, `dist/index.html` + `dist/verify.html` built) [measured] |
+| Zero-wallet live audit (`npm run verify:live`) | ours (`scripts/verify-live.mjs`) | **DONE** (**21/21 PASS** live Chain-97 + Zero-Indexer v0.2.0 consensus) [measured] |
 
 ## 5. On-chain design (`ZeckoutOrders`)
 
@@ -214,15 +215,25 @@ checkout with natively verified releases, and present the ZK path as roadmap wit
 
 ## 8. NoirWallet integration
 
-- `@rhea-finance/zcash-wallet-adapter` 0.2.12: `NoirZcashWalletAdapter` supports `zcash:mainnet` and
+- `@rhea-finance/zcash-wallet-adapter` **0.2.13**: `NoirZcashWalletAdapter` supports `zcash:mainnet` and
   `zcash:testnet`; memo ≤ 512 UTF-8 bytes to shielded receivers; `fundingSource: 'shielded'` [upstream, read source].
-- Noir Wallet v2.2.1 (GitHub release, 2026-12-15) has a global Mainnet/Testnet mode and lists Ironwood [upstream];
-  whether it pays an Orchard-only UA on NU8 testnet from Ironwood, and with which transaction version, is
-  **unverified** — pending interactive browser extension verification.
-- The widget checks wallet capability where it can (network, shielded funding) and otherwise explains which mode
-  applies before paying (§3).
+- Adapter `0.2.13` aligns with **Noir Wallet v2.3.0** (Chrome Web Store, 2026-12-21); live interactive browser
+  extension / Secure Vault end-to-end payment testing on NU8 testnet remains **unverified — pending interactive
+  extension verification** (SDK & UI tests exercise a mock `NoirZcashProvider`).
+- `@zeckout/sdk` enforces SPEC G11 Orchard-only Unified Addresses on checkout and ships
+  `stripTransparentReceivers()` / `stripToOrchardOnlyUa()` verified across **60/60 official Zcash ZIP-316 mainnet
+  test vectors** (`packages/sdk/test/zip316-vectors.test.ts`, plus synthetic testnet P2SH/edge tests), eliminating
+  accidental transparent receiver (`0x00`/`0x01`) leakage.
 - Fallback for every wallet: a ZIP 321 URI / QR. Its label carries the deadline as a hint only; wallets do not
   enforce it (G19).
+
+## 8b. Mainnet Scaling & FlyClient (IEEE S&P 2020 / Zcash ZIP-221 MMR)
+
+Linear `ZcashHeaderRelay` verification on BSC Testnet (~626k gas/header across 3,456 post-NU7 blocks/day ≈ `2.16B gas/day`, `~0.216 BNB/day` at `0.1 gwei`) maximizes zero-trust simplicity on testnet. For BSC Mainnet, Zcash **ZIP-221 (Heartwood MMR)** already commits `hashChainHistoryRoot` inside every block's `hashBlockCommitments`:
+- **Native FlyClient (Bünz et al., IEEE S&P 2020):** $O(\log N)$ difficulty-weighted Equihash samples per epoch update cuts daily relay gas by **96.5%** (`~75M gas/day`, `~0.0075 BNB/day` at `0.1 gwei`).
+- **ZK-Folded Checkpoints (RISC Zero 3.1.0 + ZIP-221 MMR):** One `~310k gas` Groth16 checkpoint every 30 minutes cuts daily relay gas by **99.3%** (`~14.9M gas/day`, `~0.0015 BNB/day` at `0.1 gwei`) with zero changes to `ZeckoutOrders.sol` or `ZeckoutPayable.sol`.
+
+Full quantitative derivations and the full-field competitor comparison matrix live in [`docs/FLYCLIENT-AND-COMPARISON.md`](FLYCLIENT-AND-COMPARISON.md).
 
 ## 9. Off-chain services (separated, G15)
 

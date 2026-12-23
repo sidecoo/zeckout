@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { encodeFunctionData, type Address, type Hex } from 'viem';
 import {
+  crossVerifyZeroIndexers,
+  ZERO_INDEXER_V020_ENDPOINTS,
+  type ZeroIndexerConsensusResult,
+} from '@zeckout/sdk';
+import {
   callLivePaymentVerifier,
   fetchLiveOrderSnapshot,
   fetchLiveRelayTip,
@@ -47,35 +52,43 @@ const KIND_LABEL = ['None', 'ReceiverReleased', 'PaymentProven'] as const;
 const COMPARISON_ROWS = [
   {
     feature: 'Zcash PoW / Equihash (200,9) verified on BSC',
-    zeckout: 'Yes — ZcashHeaderRelay + BLAKE2b precompile (0x09)',
-    htlcPool: 'No — relies on off-chain hash preimage only',
-    custodial: 'No — trusted bridge multisig / oracle',
+    zeckout: 'Yes — ZcashHeaderRelay + BLAKE2b precompile (0x09), 18 real NU8 blocks live',
+    htlcPool: 'No — ZecPledge/ZeroLine use P2SH hash preimage (no BSC header verification)',
+    custodial: 'No — Underpass (1Click solver) / ZecCollat (single-key attestor)',
   },
   {
     feature: 'Shielded ZEC (NU8 Ironwood) proven on BSC',
-    zeckout: 'Yes — RISC Zero 3.1.0 Groth16 zkVM verifies note & Merkle inclusion',
-    htlcPool: 'No — Zcash leg uses transparent P2SH (t2/t3) HTLC',
-    custodial: 'No — off-chain balance attestation',
+    zeckout: 'Yes — ownerless RISC Zero 3.1.0 Groth16 verifies Ironwood note & Merkle proof',
+    htlcPool: 'No — Zcash escrow leg lands in transparent P2SH (t2/t3)',
+    custodial: 'No — off-chain solver / attestor balance signature',
   },
   {
     feature: 'Zero transparent Zcash address required',
-    zeckout: 'Yes — Orchard-only ZIP 316 UA + per-order UIVK',
-    htlcPool: 'No — transparent script hash visible on Zcash chain',
-    custodial: 'No — exchange deposit address / operator mapping',
+    zeckout: 'Yes — Orchard-only ZIP 316 UA + 60/60 vector transparent stripper + per-order UIVK',
+    htlcPool: 'No — transparent script hash & amounts exposed on Zcash',
+    custodial: 'Partial — bridge/solver sees deposit & routing metadata',
   },
   {
-    feature: 'If merchant server / watcher shuts down',
-    zeckout: 'Buyer force-settles via prove() -> finalize() using UIVK',
-    htlcPool: 'Refund after timelock (no delivery if counterparty stalls)',
-    custodial: 'Funds frozen until operator returns',
+    feature: 'Indexer privacy & anti-spoofing',
+    zeckout: 'Zero-Indexer v0.2.0 dual-source consensus (zero.zec.rocks + shield.fastz.cash)',
+    htlcPool: 'Single local node or single lightwalletd endpoint',
+    custodial: 'Centralized bridge API / relayer backend',
+  },
+  {
+    feature: 'Drop-in merchant contract hook & live audit',
+    zeckout: 'ZeckoutPayable.sol (push + pull fallback) + zero-wallet npm run verify:live',
+    htlcPool: 'Custom loan/vault contract only',
+    custodial: 'Trusted merchant watcher or bridge webhook',
   },
   {
     feature: 'Verifier admin / pause / upgrade key',
     zeckout: 'Zero — immutable ownerless RiscZeroGroth16Verifier 3.1.0 (0xe71e6620)',
     htlcPool: 'Often upgradeable / operator-controlled pool parameters',
-    custodial: 'Custodian multisig holds upgrade & mint keys',
+    custodial: 'Custodian / attestor key holds settlement authority',
   },
 ] as const;
+
+type ZeroIndexerSourceMode = 'dual' | 'zero-zec-rocks' | 'shield-fastz-cash';
 
 export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
   const [tip, setTip] = useState<LiveRelayTip | null>(null);
@@ -84,8 +97,33 @@ export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
   const [openSnap, setOpenSnap] = useState<LiveOrderSnapshot | null>(null);
   const [loadingTelemetry, setLoadingTelemetry] = useState(false);
   const [telemetryError, setTelemetryError] = useState<string | null>(null);
+  const [zeroSourceMode, setZeroSourceMode] = useState<ZeroIndexerSourceMode>('dual');
+  const [zeroConsensus, setZeroConsensus] = useState<ZeroIndexerConsensusResult | null>(null);
+  const [checkingZero, setCheckingZero] = useState(false);
 
   const [probes, setProbes] = useState<Record<string, ProbeOutcome>>({});
+
+  async function runZeroIndexerCheck(mode: ZeroIndexerSourceMode = zeroSourceMode) {
+    setCheckingZero(true);
+    try {
+      const endpoints =
+        mode === 'dual'
+          ? ZERO_INDEXER_V020_ENDPOINTS.map((e) => e.url)
+          : mode === 'zero-zec-rocks'
+            ? ['https://zero.zec.rocks']
+            : ['https://shield.fastz.cash'];
+      const res = await crossVerifyZeroIndexers(endpoints, {
+        minQuorum: mode === 'dual' ? 2 : 1,
+        expectedBranchId: '42e13092',
+        expectedChainName: 'main',
+        maxHeightDrift: 2,
+        timeoutMs: 9000,
+      });
+      setZeroConsensus(res);
+    } finally {
+      setCheckingZero(false);
+    }
+  }
 
   function setProbe(id: string, outcome: ProbeOutcome) {
     setProbes((prev) => ({ ...prev, [id]: outcome }));
@@ -495,6 +533,97 @@ export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
         })}
       </div>
 
+      {/* Live Zero-Indexer v0.2.0 Dual-Source Cross-Check (Shielded Labs) */}
+      <div
+        className="telemetry-cell"
+        style={{ display: 'grid', gap: '0.65rem', marginBottom: '1.5rem' }}
+        data-testid="zero-indexer-panel"
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '0.6rem',
+          }}
+        >
+          <div>
+            <span className="telemetry-cell__label">
+              Shielded Labs Zero-Indexer v0.2.0 · Dual-Source gRPC-Web Cross-Check (TM A15)
+            </span>
+            <p style={{ fontSize: '0.8rem', color: 'var(--obsidian-muted)', margin: '0.25rem 0 0' }}>
+              Switchable live Zcash NU8 indexer verification across two independent stacks (
+              <code>zero.zec.rocks</code> ECC LightWalletD/Zebra vs. <code>shield.fastz.cash</code>{' '}
+              Ztreamer/Zakura) — fails closed on branch mismatch or conflicting tip hash.
+            </p>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+            <div className="zk-net-toggle" role="group" aria-label="Zero-Indexer data source">
+              {(
+                [
+                  ['dual', 'Dual Consensus'],
+                  ['zero-zec-rocks', 'zero.zec.rocks'],
+                  ['shield-fastz-cash', 'shield.fastz.cash'],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={zeroSourceMode === mode}
+                  data-testid={`zero-source-${mode}`}
+                  onClick={() => setZeroSourceMode(mode)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn--amber"
+              data-testid="run-zero-indexer-btn"
+              disabled={checkingZero}
+              onClick={() => void runZeroIndexerCheck(zeroSourceMode)}
+            >
+              {checkingZero ? 'Probing gRPC-Web…' : 'Verify Zero-Indexer Live'}
+            </button>
+          </div>
+        </div>
+
+        {zeroConsensus && (
+          <div
+            data-testid="zero-indexer-result"
+            style={{
+              padding: '0.65rem 0.85rem',
+              borderRadius: '6px',
+              fontSize: '0.78rem',
+              background: zeroConsensus.ok ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.14)',
+              border: zeroConsensus.ok
+                ? '1px solid rgba(16, 185, 129, 0.45)'
+                : '1px solid rgba(239, 68, 68, 0.45)',
+            }}
+          >
+            <strong style={{ display: 'block', marginBottom: '0.25rem' }}>
+              {zeroConsensus.ok
+                ? zeroConsensus.quorumSize >= 2
+                  ? `DUAL-SOURCE SAME-HEIGHT CONSENSUS VERIFIED · NU8 0x${zeroConsensus.consensusBranchId} · Common Height #${zeroConsensus.consensusHeight?.toString()} · Vendor Diversity: ${zeroConsensus.vendorDiversity ? 'YES (2 independent stacks)' : 'NO'}`
+                  : `SINGLE-SOURCE HEALTH CHECK (No Quorum) · NU8 0x${zeroConsensus.consensusBranchId} · Height #${zeroConsensus.consensusHeight?.toString()}`
+                : `FAILED CLOSED · ${zeroConsensus.errors.join(' | ')}`}
+            </strong>
+            <div className="mono" style={{ display: 'grid', gap: '0.2rem', fontSize: '0.72rem' }}>
+              {zeroConsensus.results.map((ep) => (
+                <div key={ep.url}>
+                  {ep.url}:{' '}
+                  {ep.ok && ep.info && ep.latestBlock
+                    ? `OK (${ep.latencyMs}ms) · ${ep.info.vendor} ${ep.info.zcashdSubversion} · branch 0x${ep.info.consensusBranchId} · #${ep.latestBlock.height.toString()} · ${ep.latestBlock.displayHashHex.slice(0, 16)}…`
+                    : `ERR: ${ep.error}`}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Side-by-Side Comparison: What Is Verified on BSC? */}
       <div className="table-wrapper" data-testid="bsc-verification-comparison">
         <table className="data-table">
@@ -502,9 +631,9 @@ export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
           <thead>
             <tr>
               <th scope="col">Cryptographic Property</th>
-              <th scope="col">Zeckout v2 (Native Zcash PoW + NU8 Shielded ZK)</th>
-              <th scope="col">Transparent HTLC + BSC Privacy Pool</th>
-              <th scope="col">Custodial Bridge / Oracle</th>
+              <th scope="col">Zeckout v3 (Native Zcash PoW + NU8 Shielded ZK)</th>
+              <th scope="col">Transparent P2SH HTLC (ZecPledge / ZeroLine)</th>
+              <th scope="col">Bridge / Attestor (Underpass / ZecCollat)</th>
             </tr>
           </thead>
           <tbody>

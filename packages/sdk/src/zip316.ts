@@ -16,7 +16,11 @@ const BECH32_REV: Record<string, number> = Object.fromEntries(
   Array.from(BECH32_CHARSET).map((c, i) => [c, i]),
 );
 
+export const P2PKH_TYPECODE = 0x00;
+export const P2SH_TYPECODE = 0x01;
+export const SAPLING_TYPECODE = 0x02;
 export const ORCHARD_TYPECODE = 0x03;
+export const TRANSPARENT_TYPECODES: readonly number[] = [P2PKH_TYPECODE, P2SH_TYPECODE];
 export const ORCHARD_RAW_RECEIVER_LENGTH = 43;
 export const ORCHARD_IVK_LENGTH = 64; // dk (32) || ivk (32)
 
@@ -24,6 +28,8 @@ export const UA_HRP: Record<ZcashNetwork, string> = {
   mainnet: 'u',
   testnet: 'utest',
 };
+
+const VALID_UA_HRPS = new Set(['u', 'utest', 'uregtest']);
 
 export const UIVK_HRP: Record<ZcashNetwork, string> = {
   mainnet: 'uivk',
@@ -339,6 +345,182 @@ export function extractOrchardOnlyReceiver43(ua: string, expectedNetwork: ZcashN
     throw new Error(`Invalid Orchard receiver length: expected 43, got ${item.data.length}`);
   }
   return item.data;
+}
+
+export interface UnifiedAddressInspection {
+  hrp: string;
+  network: ZcashNetwork | 'regtest';
+  items: Zip316Item[];
+  typecodes: number[];
+  hasP2pkh: boolean;
+  hasP2sh: boolean;
+  hasTransparent: boolean;
+  hasSapling: boolean;
+  hasOrchard: boolean;
+  hasUnknown: boolean;
+  isOrchardOnly: boolean;
+}
+
+export interface StripTransparentOptions {
+  /** Optional network assertion ('mainnet' -> 'u', 'testnet' -> 'utest'). */
+  expectedNetwork?: ZcashNetwork;
+  /**
+   * When true, strips transparent (0x00/0x01), Sapling (0x02), and unknown receivers,
+   * returning a strict Zeckout SPEC G11 Orchard-only (0x03) Unified Address.
+   * When false (default), strips only transparent receivers (0x00 P2PKH and 0x01 P2SH),
+   * preserving all shielded/forward-compatible receivers per ZIP 316.
+   */
+  orchardOnly?: boolean;
+}
+
+export interface StrippedUnifiedAddressResult {
+  /** Re-encoded ZIP 316 Unified Address guaranteed to contain zero transparent receivers. */
+  address: string;
+  originalAddress: string;
+  hrp: string;
+  hadTransparent: boolean;
+  strippedTypecodes: number[];
+  keptTypecodes: number[];
+  isOrchardOnly: boolean;
+  orchardReceiver43?: Uint8Array;
+}
+
+/**
+ * Decodes and inspects any valid ZIP 316 Unified Address (`u1...`, `utest1...`, `uregtest1...`),
+ * enforcing ZIP 316 receiver validity rules (no simultaneous P2PKH + P2SH, canonical lengths).
+ */
+export function inspectUnifiedAddress(ua: string): UnifiedAddressInspection {
+  const decoded = decodeZip316(ua);
+  if (!VALID_UA_HRPS.has(decoded.hrp)) {
+    throw new Error(`Invalid Unified Address HRP: "${decoded.hrp}"`);
+  }
+
+  let hasP2pkh = false;
+  let hasP2sh = false;
+  let hasSapling = false;
+  let hasOrchard = false;
+  let hasUnknown = false;
+
+  for (const item of decoded.items) {
+    if (item.typecode === P2PKH_TYPECODE) {
+      if (item.data.length !== 20) throw new Error(`Invalid P2PKH receiver length: ${item.data.length}`);
+      hasP2pkh = true;
+    } else if (item.typecode === P2SH_TYPECODE) {
+      if (item.data.length !== 20) throw new Error(`Invalid P2SH receiver length: ${item.data.length}`);
+      hasP2sh = true;
+    } else if (item.typecode === SAPLING_TYPECODE) {
+      if (item.data.length !== 43) throw new Error(`Invalid Sapling receiver length: ${item.data.length}`);
+      hasSapling = true;
+    } else if (item.typecode === ORCHARD_TYPECODE) {
+      if (item.data.length !== ORCHARD_RAW_RECEIVER_LENGTH) {
+        throw new Error(`Invalid Orchard receiver length: ${item.data.length}`);
+      }
+      hasOrchard = true;
+    } else {
+      hasUnknown = true;
+    }
+  }
+
+  // ZIP 316: a Unified Address MUST NOT contain both P2PKH and P2SH receivers.
+  if (hasP2pkh && hasP2sh) {
+    throw new Error('ZIP 316 violation: Unified Address contains both P2PKH (0x00) and P2SH (0x01) receivers');
+  }
+
+  const network: ZcashNetwork | 'regtest' =
+    decoded.hrp === 'u' ? 'mainnet' : decoded.hrp === 'utest' ? 'testnet' : 'regtest';
+  const typecodes = decoded.items.map((i) => i.typecode);
+  const hasTransparent = hasP2pkh || hasP2sh;
+
+  return {
+    hrp: decoded.hrp,
+    network,
+    items: decoded.items,
+    typecodes,
+    hasP2pkh,
+    hasP2sh,
+    hasTransparent,
+    hasSapling,
+    hasOrchard,
+    hasUnknown,
+    isOrchardOnly: decoded.items.length === 1 && hasOrchard,
+  };
+}
+
+/**
+ * Strips transparent receivers (P2PKH `0x00` and P2SH `0x01`) from a Zcash ZIP 316 Unified Address
+ * and re-encodes a canonical shielded Unified Address. Fails closed if no shielded receiver remains.
+ *
+ * Pass `{ orchardOnly: true }` (or call `stripToOrchardOnlyUa`) to enforce Zeckout SPEC G11
+ * Orchard-only (typecode `0x03`) receivers.
+ */
+export function stripTransparentReceivers(
+  ua: string,
+  options: StripTransparentOptions = {},
+): StrippedUnifiedAddressResult {
+  const info = inspectUnifiedAddress(ua);
+  if (options.expectedNetwork) {
+    const expectedHrp = UA_HRP[options.expectedNetwork];
+    if (info.hrp !== expectedHrp) {
+      throw new Error(`UA network mismatch: expected HRP "${expectedHrp}", got "${info.hrp}"`);
+    }
+  }
+
+  const orchardOnly = Boolean(options.orchardOnly);
+  const kept: Zip316Item[] = [];
+  const strippedTypecodes: number[] = [];
+
+  for (const item of info.items) {
+    const isTransparent = item.typecode === P2PKH_TYPECODE || item.typecode === P2SH_TYPECODE;
+    if (isTransparent || (orchardOnly && item.typecode !== ORCHARD_TYPECODE)) {
+      strippedTypecodes.push(item.typecode);
+    } else {
+      kept.push(item);
+    }
+  }
+
+  if (kept.length === 0) {
+    throw new Error(
+      orchardOnly
+        ? 'Cannot strip to Orchard-only UA: address contains no Orchard (0x03) receiver'
+        : 'Cannot strip transparent receivers: address contains no shielded receivers',
+    );
+  }
+
+  // ZIP 316 requires at least one known shielded receiver (Sapling or Orchard) after stripping transparent items
+  const hasKnownShielded = kept.some(
+    (item) => item.typecode === ORCHARD_TYPECODE || item.typecode === SAPLING_TYPECODE,
+  );
+  if (!hasKnownShielded) {
+    throw new Error('Cannot strip transparent receivers: no known shielded receiver (Orchard/Sapling) remains');
+  }
+
+  const address = encodeZip316(info.hrp, kept);
+  const orchardItem = kept.find((item) => item.typecode === ORCHARD_TYPECODE);
+
+  return {
+    address,
+    originalAddress: ua,
+    hrp: info.hrp,
+    hadTransparent: info.hasTransparent,
+    strippedTypecodes,
+    keptTypecodes: kept.map((i) => i.typecode),
+    isOrchardOnly: kept.length === 1 && kept[0]!.typecode === ORCHARD_TYPECODE,
+    ...(orchardItem ? { orchardReceiver43: orchardItem.data } : {}),
+  };
+}
+
+/**
+ * Strips any transparent (`0x00`/`0x01`), Sapling (`0x02`), or unknown receivers from a ZIP 316
+ * Unified Address to produce a strict Zeckout SPEC G11 Orchard-only Unified Address.
+ */
+export function stripToOrchardOnlyUa(
+  ua: string,
+  expectedNetwork?: ZcashNetwork,
+): StrippedUnifiedAddressResult {
+  return stripTransparentReceivers(ua, {
+    orchardOnly: true,
+    ...(expectedNetwork ? { expectedNetwork } : {}),
+  });
 }
 
 export function encodeOrchardOnlyUivk(network: ZcashNetwork, orchardIvk64: Uint8Array): string {

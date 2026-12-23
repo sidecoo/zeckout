@@ -1,0 +1,268 @@
+diff -ruN a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2006-07-24 09:21:28.000000000 +0000
++++ b/Cargo.toml	2026-12-23 23:35:15.611539121 +0000
+@@ -220,3 +220,8 @@
+     "cfg(pasta_curves_armv7em_test)",
+     "cfg(pasta_curves_calibration)",
+ ]
++
++# ZECKOUT v3 / ZECURED PATCH (rebased onto pasta_curves 0.6.4):
++# RISC Zero bigint2 accelerator, used only when compiled for the zkVM.
++[target.'cfg(target_os = "zkvm")'.dependencies.risc0-bigint2]
++version = "1.4"
+diff -ruN a/src/fields/fp.rs b/src/fields/fp.rs
+--- a/src/fields/fp.rs	2006-07-24 09:21:28.000000000 +0000
++++ b/src/fields/fp.rs	2026-12-23 23:35:15.640891256 +0000
+@@ -111,7 +111,7 @@
+ ]);
+ 
+ /// The modulus as u32 limbs.
+-#[cfg(all(not(target_pointer_width = "64"), any(feature = "bits", test)))]
++#[cfg(all(not(target_pointer_width = "64"), any(feature = "bits", test, target_os = "zkvm")))]
+ const MODULUS_LIMBS_32: [u32; 8] = [
+     0x0000_0001,
+     0x992d_30ed,
+@@ -123,6 +123,53 @@
+     0x4000_0000,
+ ];
+ 
++// ZECKOUT v3 / ZECURED PATCH (rebased onto pasta_curves 0.6.4, zkVM only):
++// Field multiplication, squaring and inversion through RISC Zero's bigint2 accelerator
++// instead of 64-bit Montgomery arithmetic emulated on the 32-bit zkVM.
++#[cfg(target_os = "zkvm")]
++const R_INV_PLAIN_32: [u32; 8] = [0x53a769a9, 0xcf3f8e87, 0x4077fc57, 0xac9fba6a, 0xefc89a65, 0x70cb2996, 0x1e2278d5, 0x21f1c4ff];
++#[cfg(target_os = "zkvm")]
++const R2_PLAIN_32: [u32; 8] = [0x0000000f, 0x8c78ecb3, 0x8b0de0e7, 0xd7d30dbd, 0xc3c95d18, 0x7797a99b, 0x7b9cb714, 0x096d41af];
++
++#[cfg(target_os = "zkvm")]
++impl Fp {
++    #[inline(always)]
++    fn to_u32s(&self) -> [u32; 8] {
++        let mut w = [0u32; 8];
++        for i in 0..4 {
++            w[2 * i] = self.0[i] as u32;
++            w[2 * i + 1] = (self.0[i] >> 32) as u32;
++        }
++        w
++    }
++
++    #[inline(always)]
++    fn from_u32s(w: &[u32; 8]) -> Self {
++        let mut l = [0u64; 4];
++        for i in 0..4 {
++            l[i] = u64::from(w[2 * i]) | (u64::from(w[2 * i + 1]) << 32);
++        }
++        Fp(l)
++    }
++
++    fn mul_zkvm(&self, rhs: &Self) -> Self {
++        let mut t = [0u32; 8];
++        risc0_bigint2::field::modmul_256(&self.to_u32s(), &rhs.to_u32s(), &MODULUS_LIMBS_32, &mut t);
++        let mut r = [0u32; 8];
++        risc0_bigint2::field::modmul_256(&t, &R_INV_PLAIN_32, &MODULUS_LIMBS_32, &mut r);
++        Self::from_u32s(&r)
++    }
++
++    /// self must not be zero.
++    fn invert_zkvm(&self) -> Self {
++        let mut inv = [0u32; 8];
++        risc0_bigint2::field::modinv_256(&self.to_u32s(), &MODULUS_LIMBS_32, &mut inv);
++        let mut r = [0u32; 8];
++        risc0_bigint2::field::modmul_256(&inv, &R2_PLAIN_32, &MODULUS_LIMBS_32, &mut r);
++        Self::from_u32s(&r)
++    }
++}
++
+ impl Neg for &Fp {
+     type Output = Fp;
+ 
+@@ -332,6 +379,11 @@
+ 
+     #[cfg_attr(not(feature = "uninline-portable"), inline)]
+     fn square_runtime(&self) -> Self {
++        #[cfg(target_os = "zkvm")]
++        {
++            return self.mul_zkvm(self);
++        }
++        #[allow(unreachable_code)]
+         if_asm!(
+             Fp(crate::asm::square(&self.0, &MODULUS.0, INV)),
+             self.square_portable()
+@@ -349,6 +401,11 @@
+     /// The assembly backend keeps the accumulator in registers for the whole chain.
+     #[inline]
+     pub(crate) fn sqr_n_mul_runtime(&self, n: u32, by: &Self) -> Self {
++        #[cfg(target_os = "zkvm")]
++        {
++            return (0..n).fold(*self, |acc, _| acc.mul_zkvm(&acc)).mul_zkvm(by);
++        }
++        #[allow(unreachable_code)]
+         if_asm!(
+             Fp(crate::asm::sqr_n_mul(
+                 &self.0, n as usize, &by.0, &MODULUS.0, INV,
+@@ -415,6 +472,11 @@
+ 
+     #[cfg_attr(not(feature = "uninline-portable"), inline)]
+     fn mul_runtime(&self, rhs: &Self) -> Self {
++        #[cfg(target_os = "zkvm")]
++        {
++            return self.mul_zkvm(rhs);
++        }
++        #[allow(unreachable_code)]
+         if_asm!(
+             Fp(crate::asm::mul(&self.0, &rhs.0, &MODULUS.0, INV)),
+             self.mul_portable(rhs)
+@@ -672,6 +734,13 @@
+     /// Computes the multiplicative inverse of this element,
+     /// failing if the element is zero.
+     fn invert(&self) -> CtOption<Self> {
++        #[cfg(target_os = "zkvm")]
++        {
++            let is_zero = self.ct_eq(&Self::zero());
++            let tmp = if bool::from(is_zero) { Self::zero() } else { self.invert_zkvm() };
++            return CtOption::new(tmp, !is_zero);
++        }
++        #[allow(unreachable_code)]
+         let tmp = Fp(crate::inversion::invert(&self.0, &MODULUS.0, INV, &E0.0));
+         CtOption::new(tmp, !self.ct_eq(&Self::zero()))
+     }
+@@ -717,6 +786,11 @@
+ 
+ impl VartimeField for Fp {
+     fn invert_vartime(&self) -> Option<Self> {
++        #[cfg(target_os = "zkvm")]
++        {
++            return if bool::from(self.ct_eq(&Self::zero())) { None } else { Some(self.invert_zkvm()) };
++        }
++        #[allow(unreachable_code)]
+         super::modinv62::invert::<super::modinv62::FpParams>(&self.0).map(Self)
+     }
+ }
+diff -ruN a/src/fields/fq.rs b/src/fields/fq.rs
+--- a/src/fields/fq.rs	2006-07-24 09:21:28.000000000 +0000
++++ b/src/fields/fq.rs	2026-12-23 23:35:15.641281177 +0000
+@@ -111,7 +111,7 @@
+ ]);
+ 
+ /// The modulus as u32 limbs.
+-#[cfg(all(not(target_pointer_width = "64"), any(feature = "bits", test)))]
++#[cfg(all(not(target_pointer_width = "64"), any(feature = "bits", test, target_os = "zkvm")))]
+ const MODULUS_LIMBS_32: [u32; 8] = [
+     0x0000_0001,
+     0x8c46_eb21,
+@@ -123,6 +123,53 @@
+     0x4000_0000,
+ ];
+ 
++// ZECKOUT v3 / ZECURED PATCH (rebased onto pasta_curves 0.6.4, zkVM only):
++// Field multiplication, squaring and inversion through RISC Zero's bigint2 accelerator
++// instead of 64-bit Montgomery arithmetic emulated on the 32-bit zkVM.
++#[cfg(target_os = "zkvm")]
++const R_INV_PLAIN_32: [u32; 8] = [0x8e1a6f7f, 0x6119a3dd, 0x9dc601eb, 0xc68de127, 0xc050df13, 0x5790be58, 0x17647953, 0x1f7a89dd];
++#[cfg(target_os = "zkvm")]
++const R2_PLAIN_32: [u32; 8] = [0x0000000f, 0xfc9678ff, 0x891a16e3, 0x67bb433d, 0x04ccf590, 0x7fae2310, 0x7ccfdaa9, 0x096d41af];
++
++#[cfg(target_os = "zkvm")]
++impl Fq {
++    #[inline(always)]
++    fn to_u32s(&self) -> [u32; 8] {
++        let mut w = [0u32; 8];
++        for i in 0..4 {
++            w[2 * i] = self.0[i] as u32;
++            w[2 * i + 1] = (self.0[i] >> 32) as u32;
++        }
++        w
++    }
++
++    #[inline(always)]
++    fn from_u32s(w: &[u32; 8]) -> Self {
++        let mut l = [0u64; 4];
++        for i in 0..4 {
++            l[i] = u64::from(w[2 * i]) | (u64::from(w[2 * i + 1]) << 32);
++        }
++        Fq(l)
++    }
++
++    fn mul_zkvm(&self, rhs: &Self) -> Self {
++        let mut t = [0u32; 8];
++        risc0_bigint2::field::modmul_256(&self.to_u32s(), &rhs.to_u32s(), &MODULUS_LIMBS_32, &mut t);
++        let mut r = [0u32; 8];
++        risc0_bigint2::field::modmul_256(&t, &R_INV_PLAIN_32, &MODULUS_LIMBS_32, &mut r);
++        Self::from_u32s(&r)
++    }
++
++    /// self must not be zero.
++    fn invert_zkvm(&self) -> Self {
++        let mut inv = [0u32; 8];
++        risc0_bigint2::field::modinv_256(&self.to_u32s(), &MODULUS_LIMBS_32, &mut inv);
++        let mut r = [0u32; 8];
++        risc0_bigint2::field::modmul_256(&inv, &R2_PLAIN_32, &MODULUS_LIMBS_32, &mut r);
++        Self::from_u32s(&r)
++    }
++}
++
+ impl Neg for &Fq {
+     type Output = Fq;
+ 
+@@ -330,6 +377,11 @@
+ 
+     #[cfg_attr(not(feature = "uninline-portable"), inline)]
+     fn square_runtime(&self) -> Self {
++        #[cfg(target_os = "zkvm")]
++        {
++            return self.mul_zkvm(self);
++        }
++        #[allow(unreachable_code)]
+         if_asm!(
+             Fq(crate::asm::square(&self.0, &MODULUS.0, INV)),
+             self.square_portable()
+@@ -347,6 +399,11 @@
+     /// The assembly backend keeps the accumulator in registers for the whole chain.
+     #[inline]
+     pub(crate) fn sqr_n_mul_runtime(&self, n: u32, by: &Self) -> Self {
++        #[cfg(target_os = "zkvm")]
++        {
++            return (0..n).fold(*self, |acc, _| acc.mul_zkvm(&acc)).mul_zkvm(by);
++        }
++        #[allow(unreachable_code)]
+         if_asm!(
+             Fq(crate::asm::sqr_n_mul(
+                 &self.0, n as usize, &by.0, &MODULUS.0, INV,
+@@ -411,6 +468,11 @@
+ 
+     #[cfg_attr(not(feature = "uninline-portable"), inline)]
+     fn mul_runtime(&self, rhs: &Self) -> Self {
++        #[cfg(target_os = "zkvm")]
++        {
++            return self.mul_zkvm(rhs);
++        }
++        #[allow(unreachable_code)]
+         if_asm!(
+             Fq(crate::asm::mul(&self.0, &rhs.0, &MODULUS.0, INV)),
+             self.mul_portable(rhs)
+@@ -668,6 +730,13 @@
+     /// Computes the multiplicative inverse of this element,
+     /// failing if the element is zero.
+     fn invert(&self) -> CtOption<Self> {
++        #[cfg(target_os = "zkvm")]
++        {
++            let is_zero = self.ct_eq(&Self::zero());
++            let tmp = if bool::from(is_zero) { Self::zero() } else { self.invert_zkvm() };
++            return CtOption::new(tmp, !is_zero);
++        }
++        #[allow(unreachable_code)]
+         let tmp = Fq(crate::inversion::invert(&self.0, &MODULUS.0, INV, &E0.0));
+         CtOption::new(tmp, !self.ct_eq(&Self::zero()))
+     }
+@@ -713,6 +782,11 @@
+ 
+ impl VartimeField for Fq {
+     fn invert_vartime(&self) -> Option<Self> {
++        #[cfg(target_os = "zkvm")]
++        {
++            return if bool::from(self.ct_eq(&Self::zero())) { None } else { Some(self.invert_zkvm()) };
++        }
++        #[allow(unreachable_code)]
+         super::modinv62::invert::<super::modinv62::FqParams>(&self.0).map(Self)
+     }
+ }

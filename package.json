@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
-    "build": "npm run build --workspaces"
+    "build": "npm run build --workspaces",
+    "verify:live": "node scripts/verify-live.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
