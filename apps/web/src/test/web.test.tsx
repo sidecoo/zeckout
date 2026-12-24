@@ -395,11 +395,23 @@ describe('Zeckout Web — <zeckout-checkout> Custom Element & Watcher-Off Lab', 
     expect(decodedFrag.saltHex).toBe(bundle.payload.saltHex);
 
     // Mount standalone VerifyPage with fragment set -> verifies Pallas UIVK via real orchard 0.17 WASM
-    window.location.hash = hash;
-    const container = mount(<VerifyPage />);
-    await flushEffects(10);
-    expect(container.textContent).toContain(bundle.payload.orderId.slice(0, 14));
-    window.location.hash = '';
+    // Stub external BSC RPC fetch so CI does not depend on live testnet RPC latency inside this unit test
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'offline test stub' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })) as typeof fetch;
+    try {
+      window.location.hash = hash;
+      const container = mount(<VerifyPage />);
+      await flushEffects(12);
+      expect(container.textContent).toContain(bundle.payload.orderId.slice(0, 14));
+      expect(container.textContent).toContain('MATCH (Pallas)');
+    } finally {
+      globalThis.fetch = origFetch;
+      window.location.hash = '';
+    }
   });
 
   it('v4 upgrades: CheckoutWidget uses adapter 0.2.14, detects real window.noirwallet.zcash, renders ZIP-316 sanitizer & updated rival comparison incl. Zelay', async () => {

@@ -28,6 +28,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Foundry libraries (forge-std v1.17.0 & OpenZeppelin v5.7.0)
+        run: |
+          mkdir -p lib
+          git clone --depth 1 --branch v1.17.0 https://github.com/foundry-rs/forge-std.git lib/forge-std
+          git clone --depth 1 --branch v5.7.0 https://github.com/OpenZeppelin/openzeppelin-contracts.git lib/openzeppelin-contracts
+
       - name: Run local Foundry unit & invariant tests (31/31)
         run: forge test --no-match-path "test/*Fork*.t.sol" -vv
 
@@ -54,11 +60,11 @@ jobs:
       - name: Install workspace dependencies
         run: npm ci
 
-      - name: Typecheck SDK & Watcher
-        run: npm run typecheck
-
       - name: Build SDK & Watcher
         run: npm run build
+
+      - name: Typecheck SDK & Watcher
+        run: npm run typecheck
 
       - name: Test SDK & Watcher
         run: npm test
