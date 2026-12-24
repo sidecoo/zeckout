@@ -8,6 +8,7 @@ import {
   computeReceiverCommitment,
   createWasmUivkDeriver,
   deriveAccountIndex,
+  detectInjectedNoirWallet,
   encodeOrchardOnlyUa,
   encodeOrchardOnlyUivk,
   encodeZip316,
@@ -602,6 +603,72 @@ describe('ZeckoutNoirClient (@rhea-finance/zcash-wallet-adapter integration)', (
 
     await expect(mainnetClient.payVerifiedCheckout(verification, payload)).rejects.toThrow(/network/i);
     expect(sent.length).toBe(0);
+  });
+
+  it('auto-discovers injected window.noirwallet.zcash provider & noirwallet#initialized event (adapter 0.2.14)', async () => {
+    const sent: unknown[] = [];
+    const mockZcash = createMockProvider(sent);
+    const listeners = new Map<string, Set<EventListenerOrEventListenerObject>>();
+    const fakeWindow: {
+      noirwallet?: { isNoirWallet: boolean; version?: string; zcash: NoirZcashProvider };
+      addEventListener: (type: string, listener: EventListenerOrEventListenerObject) => void;
+      removeEventListener: (type: string, listener: EventListenerOrEventListenerObject) => void;
+    } = {
+      addEventListener: (type, listener) => {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(listener);
+      },
+      removeEventListener: (type, listener) => {
+        listeners.get(type)?.delete(listener);
+      },
+    };
+
+    expect(detectInjectedNoirWallet(fakeWindow).detected).toBe(false);
+
+    const client = new ZeckoutNoirClient({
+      network: 'testnet',
+      window: fakeWindow,
+      detectionTimeout: 500,
+      nowSeconds: () => NOW,
+    });
+
+    // Simulate extension injecting asynchronously and dispatching noirwallet#initialized
+    const detectPromise = client.detect();
+    fakeWindow.noirwallet = {
+      isNoirWallet: true,
+      version: '2.3.1',
+      zcash: mockZcash,
+    };
+    for (const cb of listeners.get('noirwallet#initialized') ?? []) {
+      if (typeof cb === 'function') cb(new Event('noirwallet#initialized'));
+      else cb.handleEvent(new Event('noirwallet#initialized'));
+    }
+
+    expect(await detectPromise).toBe(true);
+    expect(client.extensionVersion).toBe('2.3.1');
+    expect(detectInjectedNoirWallet(fakeWindow)).toMatchObject({
+      detected: true,
+      version: '2.3.1',
+    });
+
+    const conn = await client.connect();
+    expect(conn.shielded).toBe('utest1shieldedpayeraddr');
+
+    const { onChain, payload, uivkDeriver, healthyRelay } = makeFixture();
+    const verification = await verifyCheckoutOrder({
+      payload,
+      onChain,
+      expectedChainId: BSC_TESTNET_CHAIN_ID,
+      expectedContractAddress: SAMPLE_CONTRACT,
+      expectedZcashNetwork: 'testnet',
+      nowSeconds: NOW,
+      bscOpenFinalized: true,
+      relayHealth: healthyRelay,
+      uivkDeriver,
+    });
+    const receipt = await client.payVerifiedCheckout(verification, payload);
+    expect(receipt.fundingSource).toBe('shielded');
+    expect(sent).toHaveLength(1);
   });
 
   it('v2 WASM Pallas UIVK deriver (orchard 0.17) derives canonical 43-byte receiver and passes full A3 gate', async () => {

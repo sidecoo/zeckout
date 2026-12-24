@@ -8,6 +8,9 @@ import {
 } from '@rhea-finance/zcash-wallet-adapter/core';
 import {
   NoirZcashWalletAdapter,
+  type InjectedNoirWallet,
+  type NoirWindow,
+  type NoirZcashProvider,
   type NoirZcashWalletAdapterOptions,
 } from '@rhea-finance/zcash-wallet-adapter/noir-wallet';
 import { computeCheckoutPayloadDigest, formatZatoshiAsZec } from './crypto.js';
@@ -17,12 +20,47 @@ import type { CheckoutPayload, CheckoutVerificationResult, ZcashNetwork } from '
 export { NoirZcashWalletAdapter, WalletReadyState };
 export type {
   ConnectOptions,
+  InjectedNoirWallet,
+  NoirWindow,
+  NoirZcashProvider,
   NoirZcashWalletAdapterOptions,
   ZcashChainId,
   ZcashConnection,
   ZcashSendTransactionRequest,
   ZcashWalletAdapter,
 };
+
+export interface DetectedNoirWallet {
+  detected: boolean;
+  version: string | null;
+  provider: NoirZcashProvider | null;
+}
+
+/**
+ * Inspects `window.noirwallet` (the canonical NoirWallet Chrome extension namespace
+ * used by `@rhea-finance/zcash-wallet-adapter@0.2.14`).
+ * Note: NoirWallet only injects on `https://` origins and `http://localhost` (not `127.0.0.1`).
+ */
+export function detectInjectedNoirWallet(
+  win?: NoirWindow,
+): DetectedNoirWallet {
+  const target =
+    win ?? (typeof window !== 'undefined' ? (window as unknown as NoirWindow) : undefined);
+  const injected = target?.noirwallet;
+  if (
+    injected &&
+    typeof injected === 'object' &&
+    injected.zcash &&
+    typeof injected.zcash.request === 'function'
+  ) {
+    return {
+      detected: true,
+      version: typeof injected.version === 'string' ? injected.version : null,
+      provider: injected.zcash,
+    };
+  }
+  return { detected: false, version: null, provider: null };
+}
 
 export interface ZeckoutPaymentReceipt {
   txid: string;
@@ -71,6 +109,10 @@ export class ZeckoutNoirClient {
 
   get readyState(): WalletReadyState {
     return this.adapter.readyState;
+  }
+
+  get extensionVersion(): string | null {
+    return this.adapter instanceof NoirZcashWalletAdapter ? this.adapter.extensionVersion : null;
   }
 
   async detect(): Promise<boolean> {

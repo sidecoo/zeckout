@@ -1,11 +1,11 @@
 # Zeckout — Shielded ZEC Checkout for BNB Chain
 
 **Track:** Shielded Labs × NoirWallet ("Bringing ZEC to BNB Chain") · BNB Chain Privacy Hackathon  
-**Repository:** [https://github.com/sidecoo/zeckout](https://github.com/sidecoo/zeckout)  
-**Live Site:** [https://zeckout.sidecoo.com](https://zeckout.sidecoo.com) · **Independent Verifier:** [`verify.html`](https://zeckout.sidecoo.com/verify.html) · **Demo Video:** [https://youtu.be/haUqqLJ2L3o](https://youtu.be/haUqqLJ2L3o) *(1:47)*  
+**Repository:** [https://github.com/sidecoo/zeckout](https://github.com/sidecoo/zeckout) · **CI:** [![CI](https://github.com/sidecoo/zeckout/actions/workflows/ci.yml/badge.svg)](https://github.com/sidecoo/zeckout/actions/workflows/ci.yml)  
+**Live Site:** [https://zeckout.sidecoo.com](https://zeckout.sidecoo.com) · **30s Judge Desk:** [`/judges`](https://zeckout.sidecoo.com/judges) · **Independent Verifier:** [`verify.html`](https://zeckout.sidecoo.com/verify.html) · **LLMs Index:** [`/llms.txt`](https://zeckout.sidecoo.com/llms.txt) · **Demo Video:** [https://youtu.be/haUqqLJ2L3o](https://youtu.be/haUqqLJ2L3o) *(1:47)*  
 **License:** [MIT](LICENSE) · **Status:** Live on BSC Testnet (Chain 97) & Zcash NU8 Testnet (`0x42E13092`) · Not Externally Audited
 
-Zeckout lets any BNB Chain merchant accept **shielded ZEC** (via **NoirWallet** `@rhea-finance/zcash-wallet-adapter@0.2.13` or any ZIP 321 shielded wallet) and deliver **BEP-20, native BNB, or ERC-721** assets directly on BSC — with **no bridge, no wrapped ZEC, no transparent Zcash address, and no custodian**.
+Zeckout lets any BNB Chain merchant or onboarding flow accept **shielded ZEC** (via **NoirWallet** `@rhea-finance/zcash-wallet-adapter@0.2.14` or any ZIP 321 shielded wallet) and deliver **BEP-20, native BNB (including 0-BNB new wallet gas funding), or ERC-721** assets directly on BSC — with **no bridge, no wrapped ZEC, no transparent Zcash address, and no custodian**.
 
 Every escrowed order settles either via fast seller EIP-712 release (`48,954 avg gas`) **or trustlessly by anyone submitting a RISC Zero 3.1.0 Groth16 payment proof against an on-chain Zcash Equihash (200,9) PoW light client on BSC** — live and verified on BSC Testnet (Chain 97).
 
@@ -98,9 +98,9 @@ All figures trace directly to [`evidence.json`](evidence.json), [`docs/ZKVM-ACCE
 | **Slither Static Analysis** | **0 genuine vulns** | Zero genuine findings across Zeckout contracts |
 | **v3 zkVM `pasta_curves 0.6.4` Acceleration** (`prover/pasta-curves-0.6.4-zkvm/`) | **`8.62×` faster (`51.9m -> 6.02m`)** | Rebased `risc0-bigint2` (`1.4.14` in bench lock) onto `pasta_curves 0.6.4` (136/136 native Rust tests pass); real Order #1 NU8 witness cut from `69,468,160` padded `po2=18` prover cycles (`265` segs, `3,111.6s`) to **`21,495,808` padded `po2=18` prover cycles (`82` segs = `3.23×` fewer prover cycles, `16,341,422` user cycles) / `360.9s` on RTX 3060 Ti**; byte-for-byte identical ABI journal; v2 Chain-97 `imageId`s preserved untouched |
 | **Zero-Indexer v0.2.0 Same-Height Consensus** | **Live gRPC-Web Verified** | Cross-verifies Shielded Labs' `https://zero.zec.rocks` (`ECC LightWalletD + Zebra 8.0.0`) and `https://shield.fastz.cash` (`Ztreamer + Zakura 1.10.0`) via `GetBlock(minHeight)` same-height `hash` + `prevHash` comparison in SDK, Watcher (`ZeckoutWatcherConfig.zeroIndexerGuard`), CLI audit, and Web UI — fails closed on duplicate URLs, missing trailers, branch mismatch, or 1-block-offset split-view `BLOCK_HASH_CONFLICT` |
-| **TypeScript SDK + ZIP-316 + Rust/WASM UIVK** (`packages/sdk/`) | **28/28 PASS (incl. 60/60 ZIP-316 vectors)** | `tsc --noEmit` 0 errors; `@rhea-finance/zcash-wallet-adapter@0.2.13`; `stripTransparentReceivers()` & `stripToOrchardOnlyUa()` verified across **60/60 official Zcash ZIP-316 mainnet test vectors** + synthetic testnet P2SH/edge tests; bundled 70 KB `orchard 0.17` Rust/WASM Pallas UIVK deriver; Zero-Indexer v0.2.0 client |
+| **TypeScript SDK + ZIP-316 + Rust/WASM UIVK** (`packages/sdk/`) | **29/29 PASS (incl. 60/60 ZIP-316 vectors)** | `tsc --noEmit` 0 errors; `@rhea-finance/zcash-wallet-adapter@0.2.14` (`window.noirwallet.zcash` + `noirwallet#initialized` auto-discovery); `stripTransparentReceivers()` & `stripToOrchardOnlyUa()` verified across **60/60 official Zcash ZIP-316 mainnet test vectors** + synthetic testnet P2SH/edge tests; bundled 70 KB `orchard 0.17` Rust/WASM Pallas UIVK deriver; Zero-Indexer v0.2.0 client |
 | **Watcher & Keeper** (`services/watcher/`) | **13/13 PASS** | `tsc --noEmit` 0 errors; `ZeckoutWatcherConfig.zeroIndexerGuard` enforcing same-height dual-source tip & network match; native Rust `seam verify-witness` CLI delegation (`createSeamCliTxBindingVerifier`); relay finality + Merkle + `blockCommitments`; atomic JSON store |
-| **Web Storefront, `verify.html` & `<zeckout-checkout>`** (`apps/web/`) | **14/14 PASS** | `tsc --noEmit` 0 errors; NoirWallet adapter `0.2.13` integrated; live Zero-Indexer v0.2.0 same-height dual-source verifier (distinct single-source vs dual-quorum labels); ZIP-316 transparent-receiver sanitizer preview; independent `verify.html#`; live 5-layer Chain-97 `eth_call` lab; standalone `dist/zeckout-element.js`; 0 external CDN |
+| **Web Storefront, `/judges`, `verify.html`, `/llms.txt` & `<zeckout-checkout>`** (`apps/web/`) | **15/15 PASS** | `tsc --noEmit` 0 errors; NoirWallet adapter `0.2.14` extension detection; dedicated `/judges` 30s verification desk + interactive "Try to Trace Order #1" check + plain-text `/llms.txt`; **0-BNB New Wallet Gas Funding** (`NativeBNB`) preset; live Zero-Indexer v0.2.0 dual-source verifier; ZIP-316 transparent-receiver sanitizer preview; independent `verify.html#`; standalone `dist/zeckout-element.js`; 0 external CDN |
 
 ### Mainnet Scaling: FlyClient (IEEE S&P 2020 / Zcash ZIP-221 MMR) & Field Comparison
 
@@ -114,13 +114,15 @@ Post-NU7 Zcash (ZIP-218, 25 s blocks = `3,456 blocks/day`) makes linear Equihash
 
 #### Full Field Cryptographic Comparison (ZEC × BNB Chain Track)
 
-| Property | **Zeckout v3 (Ours)** | **Underpass** | **ZecPledge** | **ZeroLine** | **ZecCollat** |
+| Property | **Zeckout (Ours)** | **Zelay** (`zelay-bnb`) | **Tearoff** | **Underpass / Payhatch** | **NoirRail** |
 |---|---|---|---|---|---|
-| **Zero Transparent Zcash Address?** | **Yes** — 100% NU8 Ironwood Orchard-only UA + 60/60 ZIP-316 stripper | Partial (strips output UA; routes via Privacy Pools + 1Click) | **No** — transparent `t2…` P2SH collateral | **No** — transparent `t2/t3` P2SH escrow | **No** — HTLC / attestor deposit |
-| **Zcash PoW Verified on BSC?** | **Yes** — `ZcashHeaderRelay` + `0x09` BLAKE2b (18 real NU8 blocks) | **No** | **No** | **No** | **No** |
-| **Shielded ZEC Proven by ZK on BSC?** | **Yes** — ownerless RISC Zero 3.1.0 Groth16 (`349.8k gas`, live #1 & #2) | **No** (1Click solver) | **No** (P2SH preimage) | BSC withdrawal ZK only (no ZEC consensus) | 16-bit Sigma-OR only (no ZEC consensus) |
-| **Bridge / Single-Key Attestor?** | **None** — immutable ownerless contracts | 1Click solver & `/api/1click` | None (100% lender bond) | Maker trusts ZEC lock | Centralized `zcashAttestor` |
-| **Zero-Indexer v0.2.0 + Merchant Hook + Live CLI** | **All 3** (`zero.zec.rocks` + `shield.fastz.cash`, `ZeckoutPayable.sol`, `npm run verify:live`) | `pnpm verify` only | Custom loan only | Custom vault only | Custom vault only |
+| **Zcash Equihash (200,9) PoW Verified on BSC?** | **Yes** — `ZcashHeaderRelay` + `0x09` BLAKE2b (18 real NU8 blocks; ~626k gas/header linear, ZIP-221 FlyClient >95% path) | **Yes** — `ZcashHeaderChain` (413k gas/header batched on local chain) | **No** — off-chain browser/treasurer verification + BAS attestation | **No** (0 custom Zcash verification contracts on BSC) | **No** (secp256k1 message auth only) |
+| **Zero Transparent Zcash Address?** | **Yes** — 100% NU8 Ironwood Orchard-only UA + 60/60 ZIP-316 stripper + per-order UIVK | **No** — settles into transparent `t2…` P2SH with public amounts & custom CLI collect | **Yes** — Orchard OCK single-output receipt (requires account viewing key export) | Partial — shielded send via NoirWallet, but 1Click solver & public status endpoints see routing/destination | Partial — shielded ZEC via 1Click quotes |
+| **Shielded ZEC Proven by ZK on BSC?** | **Yes** — ownerless RISC Zero 3.1.0 Groth16 (`349.8k gas`, live Order #1 & #2) + masked amount `M` | **No** — transparent P2SH txid Merkle inclusion only (no shielded note proof) | **No** — off-chain OCK proof verified by trusted treasurer before payout | **No** (1Click solver settlement) | **No** (1Click / relayer) |
+| **Bridge / Custodian / Trusted Treasurer?** | **None** — immutable ownerless contracts | None on relay/market (seller uses custom `collect.ts`) | Trusted treasurer authorizes BSC release | 1Click solver & backend API | 1Click solver / relayer |
+| **0-BNB Gas Funding, Merchant Hook & Live Audit** | **All included** (`NativeBNB` 0-BNB gas preset, `ZeckoutPayable.sol`, `/judges`, `/llms.txt`, `npm run verify:live` 21/21) | Custom P2SH swap market | Reimbursement pool + BAS + CSV batch | Mainnet 1Click payouts + `/replay` & `/find` | Atomic BEP-20 + 0-BNB gas funding via 1Click |
+
+*Distinction stated precisely: `Zelay` also verifies Equihash (200,9) headers on-chain (with lower batched gas on its local benchmark), while `Underpass` and `Payhatch` run mainnet funds via NEAR Intents 1Click. Zeckout combines on-chain Zcash Equihash PoW verification with **100% shielded NU8 Ironwood payments, ownerless RISC Zero 3.1.0 Groth16 proofs, masked amounts `M`, and Zero-Indexer v0.2.0 dual-source consensus**.*
 
 ---
 
@@ -133,7 +135,7 @@ Post-NU7 Zcash (ZIP-218, 25 s blocks = `3,456 blocks/day`) makes linear Equihash
   - Seam (MIT, upgraded in-house to Zcash NU8 `0x42E13092` / `zcash_primitives 0.32.1` / `orchard 0.17.0` / `TxVersion::V7` + `PoolType::PqTransparent` fix — upstream PR branch prepared)
   - RISC Zero Ethereum Contracts `v3.1.0` (`Apache-2.0`, unmodified vendored source in `contracts/src/risc0/`)
   - OpenZeppelin Contracts `5.7.0` (`MIT`)
-  - `@rhea-finance/zcash-wallet-adapter@0.2.13` (`NoirZcashWalletAdapter`, integrated & tested with mock provider; interactive Chrome extension & NoirWallet v2.3.0 Secure Vault testing pending; upstream npm package currently declares no explicit `license` field)
+  - `@rhea-finance/zcash-wallet-adapter@0.2.14` (`NoirZcashWalletAdapter`, integrated with `window.noirwallet.zcash` + `noirwallet#initialized` auto-discovery; note that NoirWallet only injects on `https://` and `http://localhost`, not `127.0.0.1`; upstream npm package currently declares no explicit `license` field)
   - `viem`, `@noble/hashes`, `qrcode`, `react`, `vite`, `vitest`, `Foundry` (MIT / Apache-2.0)
 - **Voluntary Demo Disclosure (SPEC G16):** The Zcash testnet demo payment records in [`evidence.json`](evidence.json) belong to a disposable demo wallet disclosed voluntarily so judges can audit the end-to-end flow; real Zeckout orders never reveal Zcash txids on BSC.
 
@@ -198,12 +200,12 @@ forge test --no-match-path "test/*Fork*.t.sol" -vv
 python scripts/run-mutations.py
 forge test --match-contract BscTestnetForkTest --fork-url https://bsc-testnet-rpc.publicnode.com -vv
 
-# 2. TypeScript SDK (28/28 incl. 60/60 ZIP-316 vectors, Zero-Indexer, orchard 0.17 WASM) & Watcher (13/13)
+# 2. TypeScript SDK (29/29 incl. 60/60 ZIP-316 vectors, Zero-Indexer, orchard 0.17 WASM, adapter 0.2.14) & Watcher (13/13)
 cd ..
 npm run typecheck
 npm test
 
-# 3. Web storefront, independent verify.html, live 5-layer Chain-97 lab & <zeckout-checkout> (14/14)
+# 3. Web storefront, /judges desk, /llms.txt, independent verify.html & <zeckout-checkout> (15/15)
 cd apps/web
 npm install
 npm run typecheck
@@ -219,7 +221,8 @@ npm run preview
 - [`contracts/`](contracts/) — `ZeckoutOrders.sol`, `ZeckoutPayable.sol` (inheritable merchant abstraction), `ZcashFinalityGate.sol`, `ZcashPaymentVerifier.sol`, `ZcashMaskedPaymentVerifier.sol`, `relay/ZcashHeaderRelay.sol` + `ZcashEquihash.sol` + `ZcashPow.sol`, unmodified `risc0/` v3.1.0 Groth16 verifier (`0xe71e6620`), deploy scripts, NU8 checkpoint config (`config/testnet-checkpoint-nu8-v2.json`), broadcast logs (`broadcast/*/97/`), Foundry unit/invariant/fork tests, and mutation harness.
 - [`scripts/verify-live.mjs`](scripts/verify-live.mjs) — Zero-wallet `npm run verify:live` public audit verifying 6/6 Sourcify contracts, 18 NU8 Equihash headers, live Order #1/#2/#3 cryptographic state & revert selectors, and Zero-Indexer v0.2.0 dual-source consensus.
 - [`prover/uivk-wasm/`](prover/uivk-wasm/) & [`prover/pasta-curves-0.6.4-zkvm/`](prover/pasta-curves-0.6.4-zkvm/) — Pure Rust `orchard 0.17` `wasm32-unknown-unknown` UIVK crate (70 KB) + rebased `pasta_curves 0.6.4` `risc0-bigint2 1.4` zkVM accelerator patch (`8.62×` RTX 3060 Ti GPU speedup).
-- [`packages/sdk/`](packages/sdk/) — `@zeckout/sdk`: embedded `orchard 0.17` WASM UIVK deriver, strict ZIP 316 Bech32m + F4Jumble parser + `stripTransparentReceivers()` (**60/60 official Zcash ZIP-316 vectors**), Shielded Labs Zero-Indexer v0.2.0 gRPC-Web dual-source client (`zeroIndexer.ts`), `@rhea-finance/zcash-wallet-adapter@0.2.13`, 64-bit amount masking, fail-closed A3 verifier, and hardened ZIP 321 fallback.
+- [`packages/sdk/`](packages/sdk/) — `@zeckout/sdk`: embedded `orchard 0.17` WASM UIVK deriver, strict ZIP 316 Bech32m + F4Jumble parser + `stripTransparentReceivers()` (**60/60 official Zcash ZIP-316 vectors**), Shielded Labs Zero-Indexer v0.2.0 gRPC-Web dual-source client (`zeroIndexer.ts`), `@rhea-finance/zcash-wallet-adapter@0.2.14` (`window.noirwallet.zcash` auto-discovery), 64-bit amount masking, fail-closed A3 verifier, and hardened ZIP 321 fallback.
 - [`services/watcher/`](services/watcher/) — `@zeckout/watcher`: switchable `lightwalletd` / `zero-indexer-dual` (`ZeroIndexerCrossCheckedScanner`), native Rust `seam verify-witness` CLI delegation, relay-header finality + Merkle + ZIP 244/248 `blockCommitments`, atomic JSON store, at-most-once EIP-712 signer, deduplicating keeper, and allowlist redaction.
-- [`apps/web/`](apps/web/) — Static Vite + React + TypeScript storefront, top-level independent [`verify.html`](apps/web/verify.html), Live 5-Layer Chain-97 `eth_call` Attack Lab + Zero-Indexer v0.2.0 cross-check panel, standalone `<zeckout-checkout>` Shadow DOM element (`dist/zeckout-element.js`), Privacy Inspector, and Verification Ledger.
+- [`apps/web/`](apps/web/) — Static Vite + React + TypeScript storefront (incl. 0-BNB New Wallet Gas Funding preset), dedicated [`judges.html`](apps/web/judges.html) (`/judges` 30-second verification desk + interactive "Try to Trace Order #1" check), plain-text [`public/llms.txt`](apps/web/public/llms.txt), top-level independent [`verify.html`](apps/web/verify.html), Live 5-Layer Chain-97 `eth_call` Attack Lab + Zero-Indexer v0.2.0 cross-check panel, standalone `<zeckout-checkout>` Shadow DOM element (`dist/zeckout-element.js`), Privacy Inspector, and Verification Ledger.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — GitHub Actions CI covering Foundry (`31` local + `5/5` mutations + `5` Chain-97 fork = `36/36`), TypeScript SDK & Watcher, and Web build + static asset checks.
 - [`docs/SPEC.md`](docs/SPEC.md) · [`docs/ZKVM-ACCELERATION.md`](docs/ZKVM-ACCELERATION.md) · [`docs/FLYCLIENT-AND-COMPARISON.md`](docs/FLYCLIENT-AND-COMPARISON.md) · [`THREAT-MODEL.md`](THREAT-MODEL.md) · [`visibility.json`](visibility.json) · [`evidence.json`](evidence.json) · [`docs/verify/CORE-SDK-VERIFY.md`](docs/verify/CORE-SDK-VERIFY.md) · [`docs/REDTEAM-REPORT.md`](docs/REDTEAM-REPORT.md) · [`LICENSE`](LICENSE)

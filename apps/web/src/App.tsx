@@ -39,6 +39,9 @@ export function App() {
                 {item.label}
               </a>
             ))}
+            <a href="./judges" data-testid="judges-link-header">
+              Judge Desk ↗
+            </a>
             <a
               href="https://github.com/sidecoo/zeckout"
               target="_blank"
@@ -88,19 +91,15 @@ export function App() {
                 >
                   Try Live &lt;zeckout-checkout&gt;
                 </a>
+                <a href="./judges" className="btn btn--ghost-dark" data-testid="judges-cta-hero">
+                  30-Second Judge Desk ↗
+                </a>
                 <a
                   href="#watcher-off"
                   className="btn btn--ghost-dark"
                   onClick={() => setActiveNav('watcher-off')}
                 >
                   Run Watcher-Off Force-Settle Lab
-                </a>
-                <a
-                  href="#privacy"
-                  className="btn btn--ghost-dark"
-                  onClick={() => setActiveNav('privacy')}
-                >
-                  Inspect BSC ZEC Leak Data
                 </a>
               </div>
             </div>
@@ -191,7 +190,7 @@ export function App() {
                 <a href="https://zeckout.sidecoo.com" target="_blank" rel="noreferrer">
                   https://zeckout.sidecoo.com
                 </a>{' '}
-                · Demo Video:{' '}
+                · <a href="./judges">Judge Desk</a> · <a href="./llms.txt">llms.txt</a> · Demo Video:{' '}
                 <a href="https://youtu.be/haUqqLJ2L3o" target="_blank" rel="noopener noreferrer">
                   https://youtu.be/haUqqLJ2L3o
                 </a>{' '}

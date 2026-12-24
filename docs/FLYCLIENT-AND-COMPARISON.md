@@ -2,7 +2,7 @@
 
 This document details two architectural pillars of Zeckout v3:
 1. **Mainnet Relay Cost Compression via FlyClient / Zcash ZIP-221 MMR** — why Zeckout's live Chain-97 deployment verifies every consecutive Equihash (200,9) header linearly today, and how Zcash's native ZIP-221 Heartwood Merkle Mountain Range (MMR) compresses mainnet relay gas by **>95%** while preserving zero-trust PoW verification.
-2. **Full Field Technical Comparison** — an objective, verifiable cryptographic comparison of Zeckout v3 against peer ZEC × BNB Chain architectures (`Underpass`, `ZecPledge`, `ZeroLine`, `ZecCollat`, and `Zatgate`).
+2. **Full Field Technical Comparison** — an objective, verifiable cryptographic comparison of Zeckout against peer ZEC × BNB Chain architectures (`Zelay`, `Tearoff`, `Underpass`, `Payhatch`, `NoirRail`, `ZecPledge`, and `ZeroLine`).
 
 ---
 
@@ -45,16 +45,14 @@ In **FlyClient: Super-Light Clients for Cryptocurrencies** (Benedikt Bünz, Luci
 
 All entries below reflect verifiable on-chain and source-code properties observed across the BNB Chain Privacy Hackathon ZEC × NoirWallet track (December 2026):
 
-| Dimension | **Zeckout v3 (Ours)** | **Underpass** | **ZecPledge** | **ZeroLine** | **ZecCollat** | **Zatgate** |
+| Dimension | **Zeckout (Ours)** | **Zelay** (`zelay-bnb`) | **Tearoff** | **Underpass / Payhatch** | **NoirRail** | **ZecPledge / ZeroLine** |
 |---|---|---|---|---|---|---|
-| **Zero Transparent Zcash Address?** | **Yes** — 100% NU8 Ironwood Orchard-only UA + 60/60 ZIP-316 transparent stripper + per-order UIVK | Partial (strips transparent on output UA; routes via Privacy Pools + 1Click solver) | **No** — Zcash collateral locked in transparent `t2…` P2SH address | **No** — Zcash escrow leg lands in transparent P2SH (`t2`/`t3`) | **No** — HTLC / attestor deposit flow | Shielded ZEC receive, no on-chain proof |
-| **Zcash PoW / Equihash Verified on BSC?** | **Yes** — `ZcashHeaderRelay` + `ZcashEquihash` via BSC `0x09` BLAKE2b (18 real NU8 blocks live) | **No** (no custom BSC verification contract) | **No** (P2SH hashlock + local Zebra/Anvil) | **No** (maker trusts ZEC lock) | **No** | **No** |
-| **Shielded ZEC Payment Proven by ZK on BSC?** | **Yes** — ownerless RISC Zero 3.1.0 Groth16 (`0xe71e6620`, `349.8k gas`, live Order #1 `Settled(PaymentProven)` & Order #2 `Pending`) | **No** (centralized 1Click solver settlement) | **No** (P2SH preimage reveal) | BSC-side Groth16 withdrawal only (does not prove ZEC consensus) | 16-bit Sigma-OR range proof only (no ZEC consensus proof) | **No** (trusted merchant watcher signature) |
-| **Custodian / Bridge / Single-Key Attestor?** | **None** — immutable ownerless contracts, zero admin/pause keys | Relies on 1Click solver & `/api/1click` backend | None (trustless P2SH HTLC, requires 100% lender bond) | Maker trusts Zcash side lock | Single centralized `zcashAttestor` key | Trusted merchant watcher |
-| **Zcash NU8 (`0x42E13092`) Ironwood Support** | **Yes** — real NU8 v6/v7 Ironwood payments proven on Chain 97 + `PoolType::PqTransparent` support | Yes (mainnet via 1Click) | Testnet `zebrad 8.0.1` | Pre-NU8 P2SH | Pre-NU8 | Unverified (0 deployed txs) |
-| **Zero-Indexer v0.2.0 Dual-Source Cross-Check** | **Yes** — `zero.zec.rocks` (Zebra) + `shield.fastz.cash` (Zakura) gRPC-Web fail-closed consensus | No | No | No | No | No |
-| **Drop-In Merchant Contract Abstraction** | **Yes** — `ZeckoutPayable.sol` (push within 100k stipend + permissionless pull fallback) + 8-line `<zeckout-checkout>` | Pay links (off-chain) | Loan-specific | Vault-specific | Collateral-specific | `ZecPayable.sol` (trusted watcher, 0 deployed txs) |
-| **Zero-Wallet Public Live Audit Command** | **Yes** — `npm run verify:live` (21/21 checks: 6/6 Sourcify, 18 NU8 headers, live Groth16 & reverts, Zero-Indexer) | Yes (`pnpm verify`) | Manual script | Manual | Manual | None |
+| **Zcash PoW / Equihash Verified on BSC?** | **Yes** — `ZcashHeaderRelay` + `ZcashEquihash` via BSC `0x09` BLAKE2b (18 real NU8 blocks live; ~626k gas/header linear, >95% ZIP-221 FlyClient path) | **Yes** — `ZcashHeaderChain` (413k gas/header batched on local chain) | **No** (off-chain browser/treasurer verification + BAS attestation) | **No** (0 custom BSC Zcash verification contracts) | **No** (secp256k1 message auth only) | **No** (P2SH hashlock / preimage) |
+| **Zero Transparent Zcash Address?** | **Yes** — 100% NU8 Ironwood Orchard-only UA + 60/60 ZIP-316 transparent stripper + per-order UIVK | **No** — settles into transparent `t2…` P2SH with public amounts & timing | **Yes** — Orchard OCK single-output receipt (requires account viewing key export) | Partial (shielded NoirWallet send; 1Click solver & public status endpoints see routing/destination) | Partial (1Click quote flow) | **No** — transparent `t2`/`t3` P2SH |
+| **Shielded ZEC Payment Proven by ZK on BSC?** | **Yes** — ownerless RISC Zero 3.1.0 Groth16 (`0xe71e6620`, `349.8k gas`, live Order #1 & #2) + masked amount `M` | **No** — transparent P2SH txid Merkle inclusion only (public amounts) | **No** — off-chain OCK verified by trusted treasurer | **No** (1Click solver settlement) | **No** (1Click / relayer) | **No** (P2SH preimage / BSC-side only) |
+| **Custodian / Bridge / Trusted Treasurer?** | **None** — immutable ownerless contracts, zero admin/pause keys | None on relay/market (seller spends via custom `collect.ts`) | Trusted treasurer controls BSC payout | Relies on 1Click solver & backend API | 1Click solver / relayer | Lender bond / maker trust |
+| **Zero-Indexer v0.2.0 Dual-Source Cross-Check** | **Yes** — `zero.zec.rocks` (Zebra) + `shield.fastz.cash` (Zakura) gRPC-Web fail-closed consensus | No | Browser dual-source (lightwalletd + Tatum) | No | No | No |
+| **0-BNB Gas Funding, Merchant Hook & Live Audit** | **Yes** — `NativeBNB` 0-BNB preset, `ZeckoutPayable.sol`, `/judges`, `/llms.txt`, `npm run verify:live` (21/21) | Custom P2SH swap market | Reimbursement pool + BAS + CSV | Mainnet 1Click links + `/replay` & `/find` | Atomic BEP-20 + 0-BNB gas funding via 1Click | Custom loan/vault only |
 
 ---
 

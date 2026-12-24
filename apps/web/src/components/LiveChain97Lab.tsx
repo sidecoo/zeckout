@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { encodeFunctionData, type Address, type Hex } from 'viem';
 import {
   crossVerifyZeroIndexers,
@@ -51,46 +51,53 @@ const KIND_LABEL = ['None', 'ReceiverReleased', 'PaymentProven'] as const;
 
 const COMPARISON_ROWS = [
   {
-    feature: 'Zcash PoW / Equihash (200,9) verified on BSC',
-    zeckout: 'Yes — ZcashHeaderRelay + BLAKE2b precompile (0x09), 18 real NU8 blocks live',
-    htlcPool: 'No — ZecPledge/ZeroLine use P2SH hash preimage (no BSC header verification)',
-    custodial: 'No — Underpass (1Click solver) / ZecCollat (single-key attestor)',
+    feature: 'Zcash Equihash (200,9) PoW verified on BSC',
+    zeckout: 'Yes — ZcashHeaderRelay + BLAKE2b (0x09), 18 real NU8 blocks live (~626k gas/header linear; ZIP-221 FlyClient path >95% lower)',
+    zelay: 'Yes — ZcashHeaderChain (413k gas/header batched locally; transparent P2SH settlement)',
+    tearoff: 'No — off-chain browser/treasurer verification + BAS attestation (BSC contract does not verify Zcash)',
+    bridgeRail: 'No — Underpass & Payhatch route via 1Click solver; NoirRail uses signed-message auth + 1Click quotes',
   },
   {
-    feature: 'Shielded ZEC (NU8 Ironwood) proven on BSC',
-    zeckout: 'Yes — ownerless RISC Zero 3.1.0 Groth16 verifies Ironwood note & Merkle proof',
-    htlcPool: 'No — Zcash escrow leg lands in transparent P2SH (t2/t3)',
-    custodial: 'No — off-chain solver / attestor balance signature',
-  },
-  {
-    feature: 'Zero transparent Zcash address required',
+    feature: '100% shielded NU8 Ironwood ZEC (zero transparent t-addr)',
     zeckout: 'Yes — Orchard-only ZIP 316 UA + 60/60 vector transparent stripper + per-order UIVK',
-    htlcPool: 'No — transparent script hash & amounts exposed on Zcash',
-    custodial: 'Partial — bridge/solver sees deposit & routing metadata',
+    zelay: 'No — settles into transparent t2... P2SH address; amounts & timing public on both chains',
+    tearoff: 'Yes — Orchard OCK single-output receipt (requires exporting account viewing key)',
+    bridgeRail: 'Partial — NoirWallet shielded send, but 1Click solver/status endpoints observe routing & destination',
+  },
+  {
+    feature: 'Shielded payment proven on-chain via ZK on BSC',
+    zeckout: 'Yes — ownerless RISC Zero 3.1.0 Groth16 (349.8k gas, live Order #1 & #2) + masked amount M',
+    zelay: 'No — transparent P2SH txid Merkle inclusion only (no shielded note proof or hidden amount)',
+    tearoff: 'No — off-chain OCK proof reviewed by trusted treasurer before BSC payout',
+    bridgeRail: 'No — settlement relies on 1Click solver / relayer or watchtower',
   },
   {
     feature: 'Indexer privacy & anti-spoofing',
-    zeckout: 'Zero-Indexer v0.2.0 dual-source consensus (zero.zec.rocks + shield.fastz.cash)',
-    htlcPool: 'Single local node or single lightwalletd endpoint',
-    custodial: 'Centralized bridge API / relayer backend',
+    zeckout: 'Zero-Indexer v0.2.0 same-height dual-source consensus (zero.zec.rocks + shield.fastz.cash)',
+    zelay: 'Relayer submits raw headers from local/RPC Zcash node',
+    tearoff: 'Browser dual-source check (lightwalletd + Tatum)',
+    bridgeRail: '1Click API / relayer backend',
   },
   {
-    feature: 'Drop-in merchant contract hook & live audit',
-    zeckout: 'ZeckoutPayable.sol (push + pull fallback) + zero-wallet npm run verify:live',
-    htlcPool: 'Custom loan/vault contract only',
-    custodial: 'Trusted merchant watcher or bridge webhook',
+    feature: 'Merchant hook, 0-BNB gas funding & live audit',
+    zeckout: 'ZeckoutPayable.sol + <zeckout-checkout> + 0-BNB NativeBNB preset + npm run verify:live (21/21)',
+    zelay: 'Custom P2SH swap market (seller needs custom collect.ts CLI to spend)',
+    tearoff: 'Reimbursement pool + BAS + CSV batch export',
+    bridgeRail: 'Mainnet 1Click payout links / batch payroll / 0-BNB gas refuel',
   },
   {
-    feature: 'Verifier admin / pause / upgrade key',
+    feature: 'Verifier admin / pause / custodian key',
     zeckout: 'Zero — immutable ownerless RiscZeroGroth16Verifier 3.1.0 (0xe71e6620)',
-    htlcPool: 'Often upgradeable / operator-controlled pool parameters',
-    custodial: 'Custodian / attestor key holds settlement authority',
+    zelay: 'No admin key on header relay / market',
+    tearoff: 'Treasurer controls payout authorization',
+    bridgeRail: 'External 1Click solver holds swap settlement authority',
   },
 ] as const;
 
 type ZeroIndexerSourceMode = 'dual' | 'zero-zec-rocks' | 'shield-fastz-cash';
 
 export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
+  const comparisonCaptionId = useId();
   const [tip, setTip] = useState<LiveRelayTip | null>(null);
   const [settledSnap, setSettledSnap] = useState<LiveOrderSnapshot | null>(null);
   const [pendingSnap, setPendingSnap] = useState<LiveOrderSnapshot | null>(null);
@@ -625,24 +632,36 @@ export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
       </div>
 
       {/* Side-by-Side Comparison: What Is Verified on BSC? */}
-      <div className="table-wrapper" data-testid="bsc-verification-comparison">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-labelledby={comparisonCaptionId}
+        className="table-wrapper"
+        data-testid="bsc-verification-comparison"
+      >
         <table className="data-table">
-          <caption>What Is Actually Verified on BNB Chain? Architecture Comparison</caption>
+          <caption id={comparisonCaptionId}>
+            What Is Actually Verified on BNB Chain? Honest Architecture Comparison
+          </caption>
           <thead>
             <tr>
               <th scope="col">Cryptographic Property</th>
-              <th scope="col">Zeckout v3 (Native Zcash PoW + NU8 Shielded ZK)</th>
-              <th scope="col">Transparent P2SH HTLC (ZecPledge / ZeroLine)</th>
-              <th scope="col">Bridge / Attestor (Underpass / ZecCollat)</th>
+              <th scope="col">Zeckout (Equihash PoW + 100% Shielded NU8 Groth16)</th>
+              <th scope="col">Zelay (Equihash PoW + Transparent t2 P2SH)</th>
+              <th scope="col">Tearoff (Off-Chain OCK + BAS)</th>
+              <th scope="col">Underpass / Payhatch / NoirRail (1Click Solver)</th>
             </tr>
           </thead>
           <tbody>
             {COMPARISON_ROWS.map((r) => (
               <tr key={r.feature}>
                 <th scope="row">{r.feature}</th>
-                <td style={{ color: 'var(--jade-bright, #6ee7b7)' }}>{r.zeckout}</td>
-                <td>{r.htlcPool}</td>
-                <td>{r.custodial}</td>
+                <td data-label="Zeckout" style={{ color: 'var(--jade-bright, #6ee7b7)' }}>
+                  {r.zeckout}
+                </td>
+                <td data-label="Zelay">{r.zelay}</td>
+                <td data-label="Tearoff">{r.tearoff}</td>
+                <td data-label="Underpass / Payhatch / NoirRail">{r.bridgeRail}</td>
               </tr>
             ))}
           </tbody>

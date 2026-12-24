@@ -7,6 +7,7 @@ import { verifyCheckoutOrder } from '@zeckout/sdk';
 import { App } from '../App.js';
 import { CheckoutWidget } from '../components/CheckoutWidget.js';
 import { WatcherOffLab } from '../components/WatcherOffLab.js';
+import { JudgesPage } from '../judges/JudgesPage.js';
 import { VerifyPage } from '../verify/VerifyPage.js';
 import {
   buildVerifyPageUrl,
@@ -62,9 +63,9 @@ afterEach(() => {
 });
 
 describe('Zeckout Web — Real @zeckout/sdk A3 Gate & Storefront Catalog', () => {
-  it('verifies all 3 BSC catalog products (BEP-20, Native BNB, ERC-721 #0) cleanly via @zeckout/sdk', async () => {
+  it('verifies all 4 BSC catalog products (BEP-20, Native BNB, ERC-721 #0, 0-BNB Gas Funding) cleanly via @zeckout/sdk', async () => {
     const fixedNow = 1_799_990_000;
-    expect(STORE_PRODUCTS).toHaveLength(3);
+    expect(STORE_PRODUCTS).toHaveLength(4);
 
     for (const product of STORE_PRODUCTS) {
       const bundle = buildOrderBundle(product, { nowSeconds: fixedNow });
@@ -85,9 +86,12 @@ describe('Zeckout Web — Real @zeckout/sdk A3 Gate & Storefront Catalog', () =>
       expect(res.computedCommitment).toBe(bundle.onChain.receiverCommitment);
     }
 
-    // Confirm ERC-721 tokenId == 0 coverage
+    // Confirm ERC-721 tokenId == 0 and 0-BNB NativeBNB gas funding preset coverage
     const nft = STORE_PRODUCTS.find((p) => p.assetKind === 'Erc721');
     expect(nft?.amountOrTokenId).toBe(0n);
+    const gasStarter = STORE_PRODUCTS.find((p) => p.id === 'zero-bnb-gas-starter');
+    expect(gasStarter?.assetKind).toBe('Native');
+    expect(gasStarter?.masked).toBe(true);
   });
 
   it('hard-locks Pay and ZIP 321 when lying merchant tampers UIVK, commitment, mask M, UA, or relay lag', async () => {
@@ -398,23 +402,64 @@ describe('Zeckout Web — <zeckout-checkout> Custom Element & Watcher-Off Lab', 
     window.location.hash = '';
   });
 
-  it('v3 upgrades: CheckoutWidget renders 0.2.13 Secure Vault label & ZIP-316 sanitizer preview on mixed UA; LiveChain97Lab renders Zero-Indexer v0.2.0 switcher', async () => {
+  it('v4 upgrades: CheckoutWidget uses adapter 0.2.14, detects real window.noirwallet.zcash, renders ZIP-316 sanitizer & updated rival comparison incl. Zelay', async () => {
     const container = mount(
       <CheckoutWidget
-        productId="bep20-quota"
+        productId="zero-bnb-gas-starter"
         initialTamper="multi-receiver-ua"
         nowSeconds={1_799_990_000}
       />,
     );
     await flushEffects(8);
 
-    expect(container.textContent).toContain('0.2.13');
+    expect(container.textContent).toContain('0.2.14');
     const preview = container.querySelector('[data-testid="zip316-strip-preview"]')?.textContent ?? '';
     expect(preview).toContain('ZIP 316 Transparent-Receiver Sanitizer');
     expect(preview).toContain('utest1');
     expect((container.querySelector('[data-testid="pay-noirwallet-btn"]') as HTMLButtonElement).disabled).toBe(
       true,
     );
+
+    // Simulate injected NoirWallet v2.3.1 Chrome extension (window.noirwallet.zcash)
+    const sentRequests: unknown[] = [];
+    (window as unknown as { noirwallet?: unknown }).noirwallet = {
+      isNoirWallet: true,
+      version: '2.3.1',
+      zcash: {
+        request: async ({ method, params }: { method: string; params?: readonly unknown[] }) => {
+          if (method === 'zcash_requestAccounts' || method === 'zcash_getAccounts') {
+            return { transparent: 'tmRealTestnet', shielded: 'utest1realnoirwalletshielded' };
+          }
+          if (method === 'zcash_sendTransaction') {
+            sentRequests.push(params?.[0]);
+            return 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+          }
+          return undefined;
+        },
+        on: () => {},
+        removeListener: () => {},
+      },
+    };
+    try {
+      const extContainer = mount(
+        <CheckoutWidget productId="zero-bnb-gas-starter" nowSeconds={1_799_990_000} />,
+      );
+      await flushEffects(8);
+      expect(extContainer.querySelector('[data-testid="noirwallet-adapter-status"]')?.textContent).toContain(
+        'Extension v2.3.1 detected',
+      );
+      const payBtn = extContainer.querySelector('[data-testid="pay-noirwallet-btn"]') as HTMLButtonElement;
+      act(() => {
+        payBtn.click();
+      });
+      await flushEffects(8);
+      const receiptText = extContainer.querySelector('[data-testid="payment-receipt"]')?.textContent ?? '';
+      expect(receiptText).toContain('Shielded Payment Submitted via NoirZcashWalletAdapter');
+      expect(receiptText).not.toContain('SIMULATED DEMO RECEIPT');
+      expect(sentRequests).toHaveLength(1);
+    } finally {
+      delete (window as unknown as { noirwallet?: unknown }).noirwallet;
+    }
 
     const labContainer = mount(<WatcherOffLab />);
     await flushEffects(2);
@@ -423,6 +468,39 @@ describe('Zeckout Web — <zeckout-checkout> Custom Element & Watcher-Off Lab', 
     expect(labContainer.querySelector('[data-testid="zero-source-zero-zec-rocks"]')).toBeTruthy();
     expect(labContainer.querySelector('[data-testid="zero-source-shield-fastz-cash"]')).toBeTruthy();
     expect(labContainer.textContent).toContain('ZeckoutPayable.sol');
+    expect(labContainer.textContent).toContain('Zelay');
+    expect(labContainer.textContent).toContain('Tearoff');
+    expect(labContainer.textContent).toContain('Payhatch');
+    expect(labContainer.textContent).toContain('NoirRail');
+  });
+
+  it('renders dedicated /judges desk with interactive Try to Trace Order #1 privacy check and plain-text /llms.txt', async () => {
+    const container = mount(<JudgesPage />);
+    await flushEffects(4);
+
+    expect(container.querySelector('[data-testid="judge-verify-cmd"]')?.textContent).toContain(
+      'npm run verify:live',
+    );
+    expect(container.querySelector('[data-testid="try-to-trace-section"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="order1-masked-value"]')?.textContent).toBe(
+      '12259966637501236319',
+    );
+
+    const presetBtn = container.querySelector('[data-testid="trace-preset-42.5"]') as HTMLButtonElement;
+    act(() => {
+      presetBtn.click();
+    });
+    const guessOutput = container.querySelector('[data-testid="trace-guess-output"]')?.textContent ?? '';
+    expect(guessOutput).toContain('42.5 TAZ');
+    expect(guessOutput).toContain('12259966637501236319');
+
+    // Verify public/llms.txt exists as real plain text (not SPA HTML)
+    const llmsPath = path.resolve(__dirname, '../../public/llms.txt');
+    const llmsContent = fs.readFileSync(llmsPath, 'utf8');
+    expect(llmsContent.startsWith('# Zeckout')).toBe(true);
+    expect(llmsContent).not.toMatch(/<!doctype html/i);
+    expect(llmsContent).toContain('Zelay');
+    expect(llmsContent).toContain('0.2.14');
   });
 });
 

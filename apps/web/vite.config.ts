@@ -23,6 +23,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, 'index.html'),
+        judges: path.resolve(__dirname, 'judges.html'),
         verify: path.resolve(__dirname, 'verify.html'),
       },
     },

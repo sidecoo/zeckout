@@ -106,7 +106,7 @@ export const MEASURED_BENCHMARKS = {
   mutationsKilled: 5,
   mutationsTotal: 5,
   slitherGenuineVulns: 0,
-  sdkTests: 28,
+  sdkTests: 29,
   watcherTests: 13,
   zip316OfficialVectors: 60,
   zkvmV2ProveSeconds: 3_111.6,

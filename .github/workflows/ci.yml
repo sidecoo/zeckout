@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  contracts:
+    name: Foundry Contracts (31 Local + 5 Fork + 5/5 Mutations)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: nightly
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run local Foundry unit & invariant tests (31/31)
+        run: forge test --no-match-path "test/*Fork*.t.sol" -vv
+
+      - name: Run mutation tests (5/5 killed)
+        run: python3 scripts/run-mutations.py
+
+      - name: Run BSC Testnet (Chain 97) fork tests (5/5)
+        run: |
+          forge test --match-contract BscTestnetForkTest --fork-url https://bsc-testnet-rpc.publicnode.com -vv || \
+          forge test --match-contract BscTestnetForkTest --fork-url https://data-seed-prebsc-1-s1.bnbchain.org:8545 -vv
+
+  sdk-and-watcher:
+    name: TypeScript SDK & Watcher Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Typecheck SDK & Watcher
+        run: npm run typecheck
+
+      - name: Build SDK & Watcher
+        run: npm run build
+
+      - name: Test SDK & Watcher
+        run: npm test
+
+  web:
+    name: Web App, /judges, /llms.txt & <zeckout-checkout>
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install & build root workspaces (@zeckout/sdk)
+        run: npm ci && npm run build
+
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Typecheck web
+        working-directory: apps/web
+        run: npm run typecheck
+
+      - name: Test web
+        working-directory: apps/web
+        run: npm test
+
+      - name: Build web & standalone <zeckout-checkout> element
+        working-directory: apps/web
+        run: npm run build
+
+      - name: Verify static output assets (/judges, /verify.html, /llms.txt, zeckout-element.js)
+        working-directory: apps/web
+        run: |
+          test -f dist/index.html
+          test -f dist/judges.html
+          test -f dist/verify.html
+          test -f dist/llms.txt
+          test -f dist/zeckout-element.js
+          head -n 1 dist/llms.txt | grep -vq "<!doctype html"

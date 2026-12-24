@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  detectInjectedNoirWallet,
+  formatZatoshiAsZec,
   stripToOrchardOnlyUa,
   verifyCheckoutOrder,
   ZeckoutNoirClient,
   type CheckoutVerificationResult,
+  type DetectedNoirWallet,
+  type NoirZcashProvider,
   type OrderMode,
   type ZcashNetwork,
   type ZeckoutPaymentReceipt,
 } from '@zeckout/sdk';
-import type { NoirZcashProvider } from '@rhea-finance/zcash-wallet-adapter/noir-wallet';
 import {
   applyTamperScenario,
   BSC_TESTNET_CHAIN_ID,
@@ -174,6 +177,22 @@ export function CheckoutWidget({
   const [capturedRpc, setCapturedRpc] = useState<Record<string, unknown> | null>(null);
   const [copiedUri, setCopiedUri] = useState(false);
   const [showQr, setShowQr] = useState(true);
+  const [injectedNoir, setInjectedNoir] = useState<DetectedNoirWallet>(() =>
+    detectInjectedNoirWallet(),
+  );
+
+  // Detect NoirWallet browser extension (window.noirwallet.zcash) including async noirwallet#initialized
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const refreshDetected = () => {
+      setInjectedNoir(detectInjectedNoirWallet());
+    };
+    refreshDetected();
+    window.addEventListener('noirwallet#initialized', refreshDetected);
+    return () => {
+      window.removeEventListener('noirwallet#initialized', refreshDetected);
+    };
+  }, []);
 
   // Live 1-second wall clock tick (ZK-RT-03 / TM A19) so expired orders auto-lock
   useEffect(() => {
@@ -278,8 +297,9 @@ export function CheckoutWidget({
 
   const payEnabled = Boolean(verification?.payEnabled);
   const modeInfo = TRUST_MODE_COPY[selectedMode];
-  const hasInjectedNoir =
-    typeof window !== 'undefined' && Boolean((window as unknown as { noir?: unknown }).noir);
+  const hasInjectedNoir = injectedNoir.detected;
+  const isLoopbackIp =
+    typeof window !== 'undefined' && window.location.hostname === '127.0.0.1';
 
   async function handlePayWithNoirWallet() {
     setPaying(true);
@@ -302,20 +322,29 @@ export function CheckoutWidget({
       });
       setVerification(freshVerification);
 
-      const injectedProvider =
-        typeof window !== 'undefined'
-          ? (window as unknown as { noir?: NoirZcashProvider }).noir
-          : undefined;
-      const isSimulated = !injectedProvider;
+      const detectedNow = detectInjectedNoirWallet();
+      setInjectedNoir(detectedNow);
+      const isSimulated = !detectedNow.detected;
       const client = new ZeckoutNoirClient({
         network: walletNetwork,
         nowSeconds: () => freshNow,
-        provider:
-          injectedProvider ??
-          createDemoNoirProvider((rpc) => {
-            lastRpc = rpc;
-          }),
+        ...(isSimulated
+          ? {
+              provider: createDemoNoirProvider((rpc) => {
+                lastRpc = rpc;
+              }),
+            }
+          : {}),
       });
+      if (!isSimulated) {
+        await client.detect();
+        lastRpc = {
+          to: activeBundle.payload.receiverUa,
+          amount: formatZatoshiAsZec(activeBundle.payload.zatoshi),
+          memo: activeBundle.payload.memo,
+          fundingSource: 'shielded',
+        };
+      }
       await client.connect();
       const payReceipt = await client.payVerifiedCheckout(freshVerification, activeBundle.payload);
       setUsedDemoProvider(isSimulated);
@@ -552,9 +581,12 @@ export function CheckoutWidget({
           </div>
 
           <div className="zk-net-row">
-            <span>
-              NoirWallet Adapter <code>0.2.13</code> (
-              {hasInjectedNoir ? 'Extension detected' : 'Demo testnet provider'})
+            <span data-testid="noirwallet-adapter-status">
+              NoirWallet Adapter <code>0.2.14</code> (
+              {hasInjectedNoir
+                ? `Extension${injectedNoir.version ? ` v${injectedNoir.version}` : ''} detected`
+                : 'Demo testnet provider'}
+              )
             </span>
             <div className="zk-net-toggle" role="group" aria-label="NoirWallet network">
               <button
@@ -595,6 +627,13 @@ export function CheckoutWidget({
                 : `Pay ${formatZecAmount(activeBundle.payload.zatoshi)} with NoirWallet`
               : 'Pay with NoirWallet — Hard-Locked'}
           </button>
+
+          {isLoopbackIp && !hasInjectedNoir && (
+            <p className="zk-warning" style={{ marginTop: '0.45rem' }}>
+              Note: NoirWallet injects <code>window.noirwallet</code> on <code>https://</code> and{' '}
+              <code>http://localhost</code>, not <code>127.0.0.1</code>.
+            </p>
+          )}
 
           {paymentError && (
             <div className="zk-error-box" role="alert" data-testid="payment-error">

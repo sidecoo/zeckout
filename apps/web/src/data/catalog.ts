@@ -160,6 +160,35 @@ export const STORE_PRODUCTS: readonly StoreProduct[] = [
       'Buyer receives per-order UIVK prior to sending shielded ZEC',
     ],
   },
+  {
+    id: 'zero-bnb-gas-starter',
+    sku: 'ZK-GAS-04',
+    category: '0-BNB GAS FUNDING · NATIVE BNB',
+    title: '0-BNB New Wallet Gas Funding',
+    subtitle:
+      'Fund a brand-new 0-BNB address with native BNB gas from shielded ZEC — no CEX KYC, no 1Click bridge, no watchtower.',
+    bscAssetLabel: '0.02 tBNB',
+    bscDeliverySpec: 'Native BNB gas delivery to any fresh 0-BNB payee address',
+    zecPriceDisplay: '0.1 TAZ',
+    defaultMode: 'PayerEnforceable',
+    masked: true,
+    zatoshi: 10_000_000n,
+    assetKind: 'Native',
+    asset: ZERO_ADDRESS,
+    amountOrTokenId: 20_000_000_000_000_000n,
+    openNonce: ('0x' + 'f4'.repeat(32)) as Bytes32,
+    saltHex: ('0x' + 'a4'.repeat(32)) as Bytes32,
+    ivkHex:
+      '444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d2b197e5100000000000000000000000000000000000000000000000000000000',
+    receiver43Hex:
+      '14283c5064788ca0b4c8dc2386788a998e2df81ee046a806d819787c1ca6e98897fc593a3a373ccfa58fb7',
+    memoTag: 'zero-bnb-gas',
+    highlights: [
+      'Zero-history onboarding: fresh 0-BNB wallet receives native BNB directly from ZeckoutOrders escrow',
+      '100% shielded NU8 Ironwood payment with masked amount M = (Z + R) mod 2^64',
+      'Backed by on-chain Equihash PoW + RISC Zero 3.1.0 Groth16 — no watchtower or bridge custody',
+    ],
+  },
 ];
 
 const TAMPER_CANONICAL_IVK_HEX =

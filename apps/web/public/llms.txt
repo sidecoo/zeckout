@@ -1,0 +1,71 @@
+# Zeckout — Shielded ZEC Checkout for BNB Chain
+
+> Trustless shielded ZEC (NU8 Ironwood) checkout and native BNB / BEP-20 / ERC-721 escrow settlement on BNB Smart Chain — zero bridge, zero wrapped ZEC, zero transparent Zcash address, zero custodian.
+
+## Key Links
+- Live Storefront: https://zeckout.sidecoo.com/
+- 30-Second Judge Verification Desk: https://zeckout.sidecoo.com/judges
+- Independent Top-Level Receipt & WASM UIVK Verifier: https://zeckout.sidecoo.com/verify.html
+- Machine-Readable Summary: https://zeckout.sidecoo.com/llms.txt
+- Source Repository: https://github.com/sidecoo/zeckout
+- Demo Video (1:47): https://youtu.be/haUqqLJ2L3o
+- License: MIT
+
+## Deployment Scope & Honesty Labels
+- Networks: BSC Testnet (chainId 97) and Zcash NU8 Testnet (branchId 0x42E13092).
+- Audit status: Not externally audited; testnets only (no unaudited mainnet escrow deployment).
+- Prover hardware: Normal merchant-online checkouts require 0 GPU (fast EIP-712 release, 48,954 avg gas). Emergency watcher-off force-settlement (prove()) requires an NVIDIA GPU (CUDA) or delegated prover; zero browser-side zkVM proving.
+- Verifier immutability: RiscZeroGroth16Verifier 3.1.0 is ownerless with zero admin/pause/upgrade keys (redeploy-on-bug policy).
+
+## One-Command Zero-Wallet Live Audit
+```bash
+npm install && npm run build && npm run verify:live
+```
+Verifies 21/21 checks against live public endpoints (zero wallet, zero private key):
+- 6/6 Chain-97 Sourcify contracts + non-empty bytecode
+- Dual verifier wiring (plain v1 + masked v2 NU8) & ownerless RISC Zero 3.1.0 verifier
+- 18 consecutive real Zcash NU8 Equihash (200,9) headers (#4,762,290..#4,762,308, chainWork 2,467,727)
+- Live Order #1 Settled(PaymentProven) + live Groth16 verify() + 1-bit tamper revert (0x439cc0cd)
+- Live Order #2 Pending + adversarial seller refund() revert SettlementIsPending (0x8d4c50e5)
+- Live Order #3 cross-order proof replay revert ReferenceMismatch (0x0a85dcc5)
+- Live Shielded Labs Zero-Indexer v0.2.0 same-height dual-source consensus (zero.zec.rocks + shield.fastz.cash)
+
+## Deployed BSC Testnet (Chain 97) Contracts (6/6 Sourcify Verified)
+- ZeckoutOrders (Escrow & ZcashFinalityGate): 0x3b25cDec0D652923921B34a9D5Cc261955f2B56b (Sourcify exact_match)
+- ZcashMaskedPaymentVerifier (journal v2, NU8 0x42E13092): 0x62c83ED3b162774b414d56e30C81e8640FD93168 (Sourcify exact_match)
+- ZcashPaymentVerifier (journal v1, NU8 0x42E13092): 0x3b40eD345572Cd2A89318a15F9a79C8E77A4b6A3 (Sourcify exact_match)
+- ZcashHeaderRelay (NU8 checkpoint #4,762,290, 18 real headers): 0xA3Adfe568dc6E6189FB494c3eA9455e7A70aEbE0 (Sourcify match)
+- ZcashEquihash (Equihash 200,9 via BSC BLAKE2b 0x09): 0x0476a9Ff0108D5c92Fb829A3735e80620A3064D4 (Sourcify match)
+- RiscZeroGroth16Verifier (official unmodified v3.1.0, selector 0xe71e6620): 0xB02f18E3270a2468Be03d1c57DC90e9605Eb19e6 (Sourcify exact_match)
+
+## Live Chain-97 End-to-End NU8 Proof & Settlement Trail
+- Order #1 (ProofOnly, Masked M = 12259966637501236319, 0.0001 tBNB):
+  - orderId: 0x9c88a1c3e24cd24ef80240947cd8f3c7acf6a356ddab0329982740b9f35bf213
+  - open tx: 0xeb75756c2d3e2d6ebb9c1893fedc21f3fb8c92e09a0c57b3efcc05fcb0ddf495
+  - prove tx (349,890 gas): 0xb52eb21328f447a144c0e0d45bb2223189a13ebb62e93e554ab660402687bccf
+  - finalize tx (91,475 gas, Settled PaymentProven): 0x51988c39d77da45701b41594048e092b038bbc700c479fd2b6ed6614c6d2d2a7
+- Order #2 (PayerEnforceable, Plain 200,000 zat, kept Pending to demonstrate refund lock):
+  - orderId: 0x78a71ca0d779b6e0409915c3b5ffe75e8b0041d502c0576858b2b3177dffdd84
+  - prove tx (349,748 gas): 0xbec60bb102e6c126f3b089afe772fda872d7f251bd8780028942ba2ad3150416
+- Order #3 (ProofOnly, Open empty order for cross-order replay defense):
+  - orderId: 0x57e89e3151c1ca9b695c0501a8d4f868f41222f3c2ee0b58e9c3b09d7cfcdafd
+
+## Verified Engineering Scorecard
+- Live Chain-97 + Zero-Indexer audit (npm run verify:live): 21/21 PASS
+- Foundry smart contracts: 31/31 local (incl. ZeckoutPayable.sol + 2,048 invariant calls) + 5/5 BSC Testnet fork = 36/36 PASS
+- Mutation testing (contracts/scripts/run-mutations.py): 5/5 KILLED (100%)
+- Slither static analysis: 0 genuine vulnerabilities
+- zkVM acceleration (prover/pasta-curves-0.6.4-zkvm/): 8.62x wall-clock speedup on RTX 3060 Ti (51.9 min -> 6.02 min / 360.9s; 69.5M -> 21.5M padded po2=18 prover cycles; byte-for-byte identical ABI journal)
+- SDK (@zeckout/sdk): @rhea-finance/zcash-wallet-adapter@0.2.14, 60/60 official Zcash ZIP-316 vectors, 70 KB orchard 0.17 WASM UIVK deriver, Zero-Indexer v0.2.0 gRPC-Web client
+- Merchant presets: BEP-20 escrow, Native BNB ProofOnly, ERC-721 tokenId #0, and 0-BNB New Wallet Gas Funding (trustless ZEC -> Native BNB)
+
+## Honest Field Comparison (ZEC x BNB Chain Track)
+- Zeckout: On-chain Equihash (200,9) PoW light client (~626k gas/header linear; >95% compression path via ZIP-221 FlyClient) + 100% shielded NU8 Ironwood Orchard-only UA + ownerless RISC Zero 3.1.0 Groth16 + masked amount M + Zero-Indexer v0.2.0 dual-source consensus + ZeckoutPayable.sol.
+- Zelay (samraddhsingh20/zelay-bnb): On-chain Solidity Equihash (200,9) light client (413k gas/header batched locally), but settles into transparent t2... P2SH with public amounts and requires custom CLI collection.
+- Tearoff (chenyiheng162-byte/tearoff): Off-chain Orchard OCK receipts + BNB Attestation Service (BAS), no on-chain Zcash verification on BSC (trusted treasurer release).
+- Underpass (linoxbt/Underpass) & Payhatch (promise-paula/payhatch): Mainnet NoirWallet UX routed via NEAR Intents 1Click solver; zero custom on-chain Zcash verification contracts on BSC.
+- NoirRail (LHorTL/bnb-noirrail): Zcash signed-message auth + 1Click quotes + 0-BNB gas funding; no on-chain Zcash PoW or shielded payment proof.
+
+## Privacy Boundary (Private vs Public)
+- Private: Payer Zcash address, balance, and spend history; opener Zcash receiver (only keccak256(salt32 || receiver43) on BSC); Zcash txid (zero bytes written to BSC); ZEC payment amount in masked mode (M = (Z + R) mod 2^64).
+- Public: BSC order existence, escrowed BSC asset and amount, BSC opener/payee addresses (fresh payee recommended), timestamps, paymentRef, settlementKind, and proof anchor header.
