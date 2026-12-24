@@ -51,7 +51,7 @@ export function App() {
               GitHub Repo ↗
             </a>
             <a
-              href="https://youtu.be/haUqqLJ2L3o"
+              href="https://youtu.be/s3_mptdgynQ"
               target="_blank"
               rel="noopener noreferrer"
               data-testid="demo-video-link-header"
@@ -191,8 +191,8 @@ export function App() {
                   https://zeckout.sidecoo.com
                 </a>{' '}
                 · <a href="./judges">Judge Desk</a> · <a href="./llms.txt">llms.txt</a> · Demo Video:{' '}
-                <a href="https://youtu.be/haUqqLJ2L3o" target="_blank" rel="noopener noreferrer">
-                  https://youtu.be/haUqqLJ2L3o
+                <a href="https://youtu.be/s3_mptdgynQ" target="_blank" rel="noopener noreferrer">
+                  https://youtu.be/s3_mptdgynQ
                 </a>{' '}
                 · License: MIT
               </li>

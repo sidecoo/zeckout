@@ -2,7 +2,7 @@
 
 **Track:** Shielded Labs × NoirWallet ("Bringing ZEC to BNB Chain") · BNB Chain Privacy Hackathon  
 **Repository:** [https://github.com/sidecoo/zeckout](https://github.com/sidecoo/zeckout) · **CI:** [![CI](https://github.com/sidecoo/zeckout/actions/workflows/ci.yml/badge.svg)](https://github.com/sidecoo/zeckout/actions/workflows/ci.yml)  
-**Live Site:** [https://zeckout.sidecoo.com](https://zeckout.sidecoo.com) · **30s Judge Desk:** [`/judges`](https://zeckout.sidecoo.com/judges) · **Independent Verifier:** [`verify.html`](https://zeckout.sidecoo.com/verify.html) · **LLMs Index:** [`/llms.txt`](https://zeckout.sidecoo.com/llms.txt) · **Demo Video:** [https://youtu.be/haUqqLJ2L3o](https://youtu.be/haUqqLJ2L3o) *(1:47)*  
+**Live Site:** [https://zeckout.sidecoo.com](https://zeckout.sidecoo.com) · **30s Judge Desk:** [`/judges`](https://zeckout.sidecoo.com/judges) · **Independent Verifier:** [`verify.html`](https://zeckout.sidecoo.com/verify.html) · **LLMs Index:** [`/llms.txt`](https://zeckout.sidecoo.com/llms.txt) · **Demo Video:** [https://youtu.be/s3_mptdgynQ](https://youtu.be/s3_mptdgynQ)  
 **License:** [MIT](LICENSE) · **Status:** Live on BSC Testnet (Chain 97) & Zcash NU8 Testnet (`0x42E13092`) · Not Externally Audited
 
 Zeckout lets any BNB Chain merchant or onboarding flow accept **shielded ZEC** (via **NoirWallet** `@rhea-finance/zcash-wallet-adapter@0.2.14` or any ZIP 321 shielded wallet) and deliver **BEP-20, native BNB (including 0-BNB new wallet gas funding), or ERC-721** assets directly on BSC — with **no bridge, no wrapped ZEC, no transparent Zcash address, and no custodian**.

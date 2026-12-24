@@ -8,7 +8,7 @@
 - Independent Top-Level Receipt & WASM UIVK Verifier: https://zeckout.sidecoo.com/verify.html
 - Machine-Readable Summary: https://zeckout.sidecoo.com/llms.txt
 - Source Repository: https://github.com/sidecoo/zeckout
-- Demo Video (1:47): https://youtu.be/haUqqLJ2L3o
+- Demo Video: https://youtu.be/s3_mptdgynQ
 - License: MIT
 
 ## Deployment Scope & Honesty Labels
