@@ -2,7 +2,7 @@
 
 **Track:** Shielded Labs × NoirWallet ("Bringing ZEC to BNB Chain") · BNB Chain Privacy Hackathon  
 **Repository:** [https://github.com/sidecoo/zeckout](https://github.com/sidecoo/zeckout) · **CI:** [![CI](https://github.com/sidecoo/zeckout/actions/workflows/ci.yml/badge.svg)](https://github.com/sidecoo/zeckout/actions/workflows/ci.yml)  
-**Live Site:** [https://zeckout.sidecoo.com](https://zeckout.sidecoo.com) · **30s Judge Desk:** [`/judges`](https://zeckout.sidecoo.com/judges) · **Independent Verifier:** [`verify.html`](https://zeckout.sidecoo.com/verify.html) · **LLMs Index:** [`/llms.txt`](https://zeckout.sidecoo.com/llms.txt) · **Demo Video:** [https://youtu.be/s3_mptdgynQ](https://youtu.be/s3_mptdgynQ)  
+**Live Site:** [https://zeckout.sidecoo.com](https://zeckout.sidecoo.com) · **30s Judge Desk:** [`/judges`](https://zeckout.sidecoo.com/judges) · **Independent Verifier:** [`verify.html`](https://zeckout.sidecoo.com/verify.html) · **LLMs Index:** [`/llms.txt`](https://zeckout.sidecoo.com/llms.txt) · **Demo Video:** [https://youtu.be/epFY5_oIC2o](https://youtu.be/epFY5_oIC2o)  
 **License:** [MIT](LICENSE) · **Status:** Zero-Custody Zcash Mainnet NU8 Light Client Live on BSC Mainnet (Chain 56, 2/2 Sourcify) · Escrow Live on BSC Testnet (Chain 97, 6/6 Sourcify) · Not Externally Audited
 
 **Accept shielded ZEC on BNB Chain — no bridge, no custodian; merchants receive BNB or USDT (or any BEP-20 / ERC-721).**

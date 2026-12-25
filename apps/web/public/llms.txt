@@ -8,7 +8,7 @@
 - Independent Top-Level Receipt, WASM UIVK & Selective Audit Exporter (JSON / Formula-Safe CSV): https://zeckout.sidecoo.com/verify.html
 - Machine-Readable Summary: https://zeckout.sidecoo.com/llms.txt
 - Source Repository: https://github.com/sidecoo/zeckout
-- Demo Video: https://youtu.be/s3_mptdgynQ
+- Demo Video: https://youtu.be/epFY5_oIC2o
 - License: MIT
 
 ## Deployment Scope & Honesty Labels
