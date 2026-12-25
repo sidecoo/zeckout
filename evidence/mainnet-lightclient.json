@@ -1,0 +1,25 @@
+{
+  "deployed": false,
+  "custody": "zero-custody-read-only",
+  "chainId": 56,
+  "network": "BSC Mainnet",
+  "zcashNetwork": "Zcash Mainnet NU8 (0x42E13092)",
+  "dryRunVerifiedAtUtc": "2026-12-25T19:51:38.363Z",
+  "dryRunSummary": {
+    "forkRpc": "https://bsc-dataseed.binance.org",
+    "gasPriceGwei": 0.05,
+    "equihashGas": "349708",
+    "relayGas": "3091024",
+    "submitHeadersGas": "2292619",
+    "totalGas": "5733351",
+    "estimatedCostBnb": "0.000287",
+    "headersCount": 4,
+    "checkpointHeight": 3714979,
+    "verifiedTipHeight": 3714983,
+    "chainWork": "4026844086218",
+    "tamperRevertSelector": "0xb132f215"
+  },
+  "contracts": null,
+  "submitHeadersTx": null,
+  "verifiedHeaders": []
+}

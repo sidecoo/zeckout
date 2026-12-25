@@ -172,3 +172,142 @@ export function triggerReceiptDownload(payload: CheckoutPayload): void {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Formula-safe CSV cell encoder (CWE-1236 / spreadsheet formula injection defense).
+ * Any string whose first character (or first non-whitespace character) is one of
+ * `=`, `+`, `-`, `@`, `\t`, `\r` is prefixed with a single quote (`'`) before RFC-4180 quoting.
+ */
+export function sanitizeCsvFormulaCell(raw: string): string {
+  const value = String(raw);
+  const needsPrefix =
+    /^[=+\-@\t\r]/.test(value) || /^\s+[=+\-@]/.test(value);
+  const neutralized = needsPrefix ? `'${value}` : value;
+  const escaped = neutralized.replace(/"/g, '""');
+  return /[",\r\n]/.test(escaped) ? `"${escaped}"` : escaped;
+}
+
+export interface SelectiveUivkAuditPackage {
+  schema: 'zeckout-selective-uivk-audit/v1';
+  exportedAtUtc: string;
+  scope: 'single-order-isolated-zip32-uivk';
+  chainId: number;
+  contractAddress: Address;
+  orderId: Bytes32;
+  paymentRef: string;
+  receiverCommitment: string;
+  opener: Address;
+  payee: Address;
+  assetKind: CheckoutPayload['assetKind'];
+  asset: Address;
+  amountOrTokenId: string;
+  mode: OrderMode;
+  masked: boolean;
+  zatoshi: string;
+  zatoshiOrMask: string;
+  zcashNetwork: ZcashNetwork;
+  receiverUa: string;
+  uivk: string;
+  memo: string;
+  uivkPallasMatch: boolean | null;
+  onChainStatus: string;
+  isolationNote: string;
+}
+
+export function buildSelectiveUivkAuditPackage(
+  payload: CheckoutPayload,
+  meta: {
+    paymentRef: string;
+    receiverCommitment: string;
+    uivkPallasMatch: boolean | null;
+    onChainStatus: string;
+    exportedAtUtc?: string;
+  },
+): SelectiveUivkAuditPackage {
+  return {
+    schema: 'zeckout-selective-uivk-audit/v1',
+    exportedAtUtc: meta.exportedAtUtc ?? new Date().toISOString(),
+    scope: 'single-order-isolated-zip32-uivk',
+    chainId: payload.chainId,
+    contractAddress: payload.contractAddress,
+    orderId: payload.orderId,
+    paymentRef: meta.paymentRef,
+    receiverCommitment: meta.receiverCommitment,
+    opener: payload.opener,
+    payee: payload.payee,
+    assetKind: payload.assetKind,
+    asset: payload.asset,
+    amountOrTokenId: payload.amountOrTokenId.toString(),
+    mode: payload.mode,
+    masked: payload.masked,
+    zatoshi: payload.zatoshi.toString(),
+    zatoshiOrMask: payload.zatoshiOrMask.toString(),
+    zcashNetwork: payload.zcashNetwork,
+    receiverUa: payload.receiverUa,
+    uivk: payload.uivk ?? '',
+    memo: payload.memo,
+    uivkPallasMatch: meta.uivkPallasMatch,
+    onChainStatus: meta.onChainStatus,
+    isolationNote:
+      'Single-order ZIP-32 account UIVK reveals only this order incoming note; never exposes a full-wallet viewing key.',
+  };
+}
+
+export function serializeSelectiveAuditJson(pkg: SelectiveUivkAuditPackage): string {
+  return JSON.stringify(pkg, null, 2);
+}
+
+const AUDIT_CSV_HEADERS: readonly (keyof SelectiveUivkAuditPackage)[] = [
+  'schema',
+  'exportedAtUtc',
+  'scope',
+  'chainId',
+  'contractAddress',
+  'orderId',
+  'paymentRef',
+  'receiverCommitment',
+  'opener',
+  'payee',
+  'assetKind',
+  'asset',
+  'amountOrTokenId',
+  'mode',
+  'masked',
+  'zatoshi',
+  'zatoshiOrMask',
+  'zcashNetwork',
+  'receiverUa',
+  'uivk',
+  'memo',
+  'uivkPallasMatch',
+  'onChainStatus',
+  'isolationNote',
+];
+
+export function serializeSelectiveAuditCsv(pkg: SelectiveUivkAuditPackage): string {
+  const headerLine = AUDIT_CSV_HEADERS.map((h) => sanitizeCsvFormulaCell(String(h))).join(',');
+  const rowLine = AUDIT_CSV_HEADERS.map((key) => {
+    const val = pkg[key];
+    return sanitizeCsvFormulaCell(val === null || val === undefined ? '' : String(val));
+  }).join(',');
+  return `${headerLine}\r\n${rowLine}\r\n`;
+}
+
+export function triggerSelectiveAuditDownload(
+  pkg: SelectiveUivkAuditPackage,
+  format: 'json' | 'csv',
+): void {
+  const content =
+    format === 'json' ? serializeSelectiveAuditJson(pkg) : serializeSelectiveAuditCsv(pkg);
+  const mime = format === 'json' ? 'application/json' : 'text/csv;charset=utf-8';
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const shortId = pkg.orderId.slice(2, 10);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `zeckout-audit-${shortId}.${format}`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

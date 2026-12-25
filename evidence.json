@@ -173,5 +173,19 @@
     "ref": "scripts/verify-live.mjs",
     "what": "v3 full verification suite (2026-12-23, post Opus 5.5 hardening): zero-wallet npm run verify:live 21/21 PASS against live Chain 97 (6/6 Sourcify tier-checked contracts, 18 consecutive NU8 Equihash headers #4,762,290..#4,762,308 matched against pinned checkpoint/anchor/tip hashes, Order #1 Settled(PaymentProven) + live Groth16 + 0x439cc0cd tamper revert, Order #2 Pending + 0x8d4c50e5 refund lock, Order #3 0x0a85dcc5 replay block) + live Shielded Labs Zero-Indexer v0.2.0 same-height dual-source gRPC-Web consensus (GetBlock(minHeight) hash+prevHash across zero.zec.rocks ECC LightWalletD/Zebra vs shield.fastz.cash Ztreamer/Zakura, NU8 0x42e13092, vendorDiversity=true); Foundry 36/36 PASS (incl. 7/7 ZeckoutPayable.sol opener-enforced push+pull & anti-spoofing tests) + 5/5 mutations KILLED; @zeckout/sdk 28/28 PASS (60/60 official ZIP-316 vectors transparent stripping + hardened Zero-Indexer + @rhea-finance/zcash-wallet-adapter@0.2.13); @zeckout/watcher 13/13 PASS (ZeckoutWatcherConfig.zeroIndexerGuard); apps/web 14/14 PASS",
     "at": "2026-12-23T16:30:00Z"
+  },
+  {
+    "kind": "test",
+    "chain": "zcash-testnet",
+    "ref": "noirwallet-v2.3.1-review-screen",
+    "what": "Live browser integration check with official SHA-256-verified NoirWallet v2.3.1 Chrome extension + @rhea-finance/zcash-wallet-adapter@0.2.14 on https://zeckout.sidecoo.com/: verified live through Extension v2.3.1 detection, Testnet Mode Connect, and transaction review screen (Funding source: Shield, Recipient: utest1l8fw...8zz8s4, Memo: seam1:d6028f...51301eba zero-bnb-gas, Network: Zcash Testnet); a 0.105 TAZ NU8 funding tx to the NoirWallet Testnet Shielded address confirmed at Zcash NU8 block #4,780,449, while upstream NoirWallet Testnet RPC (zcash-wallet-grpc-testnet.deltarpc.com) returned HTTP 503 Offline during broadcast attempt (no live NoirWallet broadcast tx hash claimed; on-chain Groth16 settlement is proven live via Chain-97 Order #1 ProofOnly & Order #2 PayerEnforceable)",
+    "at": "2026-12-25T15:20:00Z"
+  },
+  {
+    "kind": "test",
+    "chain": "cross-chain",
+    "ref": "github-actions-ci-3d416f1",
+    "what": "v4 CI green (commit 3d416f1): Foundry 36/36 PASS (31 local + 5 live BSC Testnet fork) + 5/5 mutations KILLED, @zeckout/sdk 29/29 PASS (adapter@0.2.14 + 60/60 ZIP-316 vectors + Zero-Indexer v0.2.0 + orchard 0.17 WASM), @zeckout/watcher 13/13 PASS, apps/web 15/15 PASS + static Vite & <zeckout-checkout> build; /judges and /llms.txt live HTTP 200 on https://zeckout.sidecoo.com",
+    "at": "2026-12-25T16:40:00Z"
   }
 ]

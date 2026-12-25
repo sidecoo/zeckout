@@ -1,12 +1,19 @@
-import { useId, useState } from 'react';
-import { parseZecToZatoshi } from '@zeckout/sdk';
+import { useEffect, useId, useState } from 'react';
+import { parseZecToZatoshi, type Address } from '@zeckout/sdk';
 import { LIVE_CHAIN97_FIXTURE } from '../data/liveChain97Fixture.js';
 import {
   LIVE_BSC_TESTNET_CONTRACTS,
   LIVE_BSC_TESTNET_SMOKE_TXS,
+  mainnetLightClientData,
   MEASURED_BENCHMARKS,
 } from '../data/projectData.js';
-import { fetchLiveOrderSnapshot, type LiveOrderSnapshot } from '../lib/bscLive.js';
+import {
+  BSC_MAINNET_RPCS,
+  fetchLiveOrderSnapshot,
+  fetchLiveRelayTip,
+  type LiveOrderSnapshot,
+  type LiveRelayTip,
+} from '../lib/bscLive.js';
 import { CopyIcon, LockAlertIcon, ShieldCheckIcon, ZeckoutMark } from '../components/Icons.js';
 import { LiveChain97Lab } from '../components/LiveChain97Lab.js';
 
@@ -20,6 +27,67 @@ const VERIFY_LIVE_CMD = 'npm install && npm run build && npm run verify:live';
 const STATUS_NAMES = ['None', 'Open', 'Pending', 'Settled', 'Refunded'] as const;
 const KIND_NAMES = ['None', 'ReceiverReleased', 'PaymentProven'] as const;
 
+interface ReplayStep {
+  secondMark: number;
+  title: string;
+  chain: string;
+  summary: string;
+  bscObserverView: string;
+  txHash?: string;
+  txLabel?: string;
+}
+
+const ORDER1_REPLAY_STEPS: readonly ReplayStep[] = [
+  {
+    secondMark: 0,
+    title: '1. Merchant Locks BSC Payout (ProofOnly)',
+    chain: 'BSC Testnet (Chain 97)',
+    summary:
+      'Merchant opens Order #1 in ZeckoutOrders, escrowing 0.0001 tBNB with only a salted receiver hash and uniform 64-bit masked ZEC field M = 12259966637501236319.',
+    bscObserverView: 'Public: 0.0001 tBNB escrow, payee 0x2222…b07e, hash & mask M. Hidden: ZEC address & ZEC price.',
+    txHash: '0xeb75756c2d3e2d6ebb9c1893fedc21f3fb8c92e09a0c57b3efcc05fcb0ddf495',
+    txLabel: 'open() tx 0xeb75…f495',
+  },
+  {
+    secondMark: 3,
+    title: '2. Buyer Pays Shielded ZEC (NU8 Ironwood)',
+    chain: 'Zcash NU8 Testnet (#4,762,302)',
+    summary:
+      'Buyer pays 0.003 TAZ directly to a fresh per-order Orchard-only Unified Address (zero transparent t-address, zero bridge, zero custodian).',
+    bscObserverView: 'Public on BSC: 0 bytes. Zcash sender, shielded note, recipient, and txid stay off BSC.',
+  },
+  {
+    secondMark: 6,
+    title: '3. 18 Real NU8 Equihash Headers Verified on BSC',
+    chain: 'BSC Chain 97 · BLAKE2b (0x09)',
+    summary:
+      'ZcashHeaderRelay verifies 18 consecutive Zcash NU8 Equihash (200,9) headers (#4,762,291..#4,762,308) on-chain with ZIP-218 difficulty adjustment (chainWork 2,467,727).',
+    bscObserverView: 'Public: Zcash PoW chain headers & commitments only. Zero link to any single payment.',
+    txHash: '0x7b25351265b1661f4db2b1fb78daef64dc02d5d60615887107bd807dff25e33d',
+    txLabel: 'submitHeaders() tx 0x7b25…e33d',
+  },
+  {
+    secondMark: 9,
+    title: '4. RISC Zero 3.1.0 Groth16 Proof Locks Escrow',
+    chain: 'BSC Chain 97 · 349,890 gas',
+    summary:
+      'ZeckoutOrders.prove() verifies the real NU8 Groth16 seal (selector 0xe71e6620) against ZcashMaskedPaymentVerifier and moves Order #1 to Pending — blocking seller refund().',
+    bscObserverView: 'Public: valid Groth16 proof + anchor #4,762,303 + mask M. Hidden: Zcash txid, OCK, sender, note.',
+    txHash: '0xb52eb21328f447a144c0e0d45bb2223189a13ebb62e93e554ab660402687bccf',
+    txLabel: 'prove() tx 0xb52e…bccf',
+  },
+  {
+    secondMark: 12,
+    title: '5. Trustless Finalization & BNB Delivery',
+    chain: 'BSC Chain 97 · 91,475 gas',
+    summary:
+      'After anchor finality, anyone calls finalize(): Order #1 transitions to Settled(PaymentProven) and delivers 0.0001 tBNB directly to payee 0x2222…b07e.',
+    bscObserverView: 'Settlement complete without bridge, custodian, or seller cooperation.',
+    txHash: '0x51988c39d77da45701b41594048e092b038bbc700c479fd2b6ed6614c6d2d2a7',
+    txLabel: 'finalize() tx 0x5198…d2a7',
+  },
+] as const;
+
 interface GuessAnalysis {
   zecInput: string;
   zatoshi: bigint;
@@ -31,6 +99,17 @@ export function JudgesPage() {
   const [liveOrder1, setLiveOrder1] = useState<LiveOrderSnapshot | null>(null);
   const [loadingOrder1, setLoadingOrder1] = useState(false);
   const [order1Error, setOrder1Error] = useState<string | null>(null);
+  const [runAllNonce, setRunAllNonce] = useState(0);
+  const [runningAll, setRunningAll] = useState(false);
+  const [runAllStatus, setRunAllStatus] = useState<string | null>(null);
+  const [mainnetTip, setMainnetTip] = useState<LiveRelayTip | null>(null);
+  const [mainnetTipError, setMainnetTipError] = useState<string | null>(null);
+  const [loadingMainnetTip, setLoadingMainnetTip] = useState(false);
+
+  // 15-second Order #1 step-by-step replay (5 steps x 3s = 15s)
+  const [replayStepIndex, setReplayStepIndex] = useState(0);
+  const [replayPlaying, setReplayPlaying] = useState(false);
+
   const [guessZec, setGuessZec] = useState('0.003');
   const [guessError, setGuessError] = useState<string | null>(null);
   const [guessResult, setGuessResult] = useState<GuessAnalysis>(() => {
@@ -45,11 +124,25 @@ export function JudgesPage() {
   });
   const [copiedCmd, setCopiedCmd] = useState(false);
   const contractsCaptionId = useId();
+  const mainnetCaptionId = useId();
   const guessInputId = useId();
+
+  useEffect(() => {
+    if (!replayPlaying) return;
+    if (replayStepIndex >= ORDER1_REPLAY_STEPS.length - 1) {
+      setReplayPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setReplayStepIndex((prev) => Math.min(prev + 1, ORDER1_REPLAY_STEPS.length - 1));
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [replayPlaying, replayStepIndex]);
 
   const activeMaskM = liveOrder1?.zatoshiOrMask ?? ORDER1_MASKED_M;
   const activeCommitment = liveOrder1?.receiverCommitment ?? ORDER1_RECEIVER_COMMITMENT;
   const activePayee = liveOrder1?.payee ?? ORDER1_PAYEE;
+  const activeReplayStep = ORDER1_REPLAY_STEPS[replayStepIndex]!;
 
   async function inspectLiveOrder1() {
     setLoadingOrder1(true);
@@ -65,6 +158,46 @@ export function JudgesPage() {
     } finally {
       setLoadingOrder1(false);
     }
+  }
+
+  async function inspectMainnetRelay() {
+    const addr = mainnetLightClientData.contracts?.ZcashHeaderRelay.address;
+    if (!addr) return;
+    setLoadingMainnetTip(true);
+    setMainnetTipError(null);
+    try {
+      const tip = await fetchLiveRelayTip(addr as Address, BSC_MAINNET_RPCS);
+      setMainnetTip(tip);
+    } catch (err) {
+      setMainnetTipError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingMainnetTip(false);
+    }
+  }
+
+  async function handleRunAllLiveChecks() {
+    setRunningAll(true);
+    setRunAllStatus(null);
+    setRunAllNonce((n) => n + 1);
+    const jobs: Promise<void>[] = [inspectLiveOrder1()];
+    if (mainnetLightClientData.deployed && mainnetLightClientData.contracts?.ZcashHeaderRelay.address) {
+      jobs.push(inspectMainnetRelay());
+    }
+    await Promise.allSettled(jobs);
+  }
+
+  function handleRunAllComplete(summary: { probesPassed: number; probesTotal: number; zeroIndexerOk: boolean }) {
+    setRunningAll(false);
+    setRunAllStatus(
+      `Live check sweep finished: Chain-97 5-layer lab (${summary.probesPassed}/${summary.probesTotal} triggered) · Zero-Indexer v0.2.0 consensus ${
+        summary.zeroIndexerOk ? 'PASS' : 'check details below'
+      }${mainnetLightClientData.deployed ? ' · Chain-56 Mainnet Relay checked' : ''}.`,
+    );
+  }
+
+  function startReplay() {
+    setReplayStepIndex(0);
+    setReplayPlaying(true);
   }
 
   function runGuessCheck(rawInput: string) {
@@ -108,21 +241,15 @@ export function JudgesPage() {
 
           <nav className="primary-nav" aria-label="Judge navigation">
             <a href="./">Storefront</a>
-            <a href="#trace-order-1">Try to Trace Order #1</a>
-            <a href="#live-5-layer">5-Layer Live Audit</a>
-            <a href="#contracts">6/6 Contracts</a>
+            <a href="#order1-replay">15s Replay</a>
+            <a href="#mainnet-lightclient">Chain-56 Relay</a>
+            <a href="#trace-order-1">Trace Order #1</a>
+            <a href="#live-5-layer">5-Layer Audit</a>
             <a href="./verify.html">verify.html ↗</a>
             <a href="./llms.txt">llms.txt ↗</a>
-            <a
-              href="https://github.com/sidecoo/zeckout"
-              target="_blank"
-              rel="noreferrer"
-            >
-              GitHub ↗
-            </a>
           </nav>
 
-          <span className="network-pill" aria-label="Active testnet networks">
+          <span className="network-pill" aria-label="Active networks">
             <span className="network-pill__dot" />
             BSC 97 · Zcash NU8 {MEASURED_BENCHMARKS.nu8BranchId}
           </span>
@@ -138,20 +265,17 @@ export function JudgesPage() {
                 Zero-Wallet Judge Verification Desk · Shielded Labs × NoirWallet Track
               </span>
               <h1 id="judges-heading" className="hero-title">
-                Verify Real NU8 Shielded ZEC Settlement on BSC in 30 Seconds.
+                Verify Shielded ZEC Settlement on BSC in 30 Seconds.
               </h1>
               <p className="hero-lead">
-                Zero wallet and zero private keys required. Probe all 5 cryptographic layers
-                against live BSC Testnet (Chain 97) contracts, try to trace settled Order #1, or
-                run the one-line public CLI audit below.
+                Zero wallet and zero private keys required. Run all live RPC probes in one click,
+                step through Order #1’s 15-second on-chain replay, or run the public CLI audit
+                below.
               </p>
 
-              <div
-                className="code-card"
-                style={{ marginBottom: '1.1rem', maxWidth: '620px' }}
-              >
+              <div className="code-card" style={{ marginBottom: '1.1rem', maxWidth: '620px' }}>
                 <div className="code-card__header">
-                  <span>One-Command Public Live Audit (21/21 PASS)</span>
+                  <span>One-Command Public Live Audit (22/22 PASS)</span>
                   <button
                     type="button"
                     className="btn btn--ghost-dark"
@@ -167,22 +291,48 @@ export function JudgesPage() {
               </div>
 
               <div className="hero-actions">
-                <a href="#live-5-layer" className="btn btn--amber">
-                  <ShieldCheckIcon size={15} /> Run 5 Live Chain-97 Checks
+                <button
+                  type="button"
+                  className="btn btn--amber"
+                  data-testid="judge-run-all-btn"
+                  disabled={runningAll}
+                  onClick={() => void handleRunAllLiveChecks()}
+                >
+                  <ShieldCheckIcon size={15} />{' '}
+                  {runningAll ? 'Running All Live Checks…' : 'Run All Live Checks (1-Click)'}
+                </button>
+                <a href="#order1-replay" className="btn btn--ghost-dark" onClick={startReplay}>
+                  Play 15s Order #1 Replay
                 </a>
-                <a href="#trace-order-1" className="btn btn--ghost-dark">
-                  Try to Trace Order #1
-                </a>
-                <a href="./#storefront" className="btn btn--ghost-dark">
-                  Open Storefront &amp; 0-BNB Gas Funding
+                <a href="./verify.html" className="btn btn--ghost-dark">
+                  Selective UIVK Audit Export ↗
                 </a>
               </div>
+
+              {runAllStatus && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-testid="judge-run-all-status"
+                  style={{
+                    marginTop: '0.85rem',
+                    padding: '0.6rem 0.85rem',
+                    borderRadius: '6px',
+                    fontSize: '0.8rem',
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                    color: 'var(--obsidian-ink)',
+                  }}
+                >
+                  {runAllStatus}
+                </div>
+              )}
             </div>
 
             <aside className="hero-telemetry" aria-label="Verified live metrics">
               <div className="hero-telemetry__header">
                 <span>Live verify:live &amp; Test Metrics</span>
-                <span className="badge badge--jade">21/21 verify:live PASS</span>
+                <span className="badge badge--jade">22/22 verify:live PASS</span>
               </div>
               <div className="telemetry-grid">
                 <div className="telemetry-cell">
@@ -204,13 +354,10 @@ export function JudgesPage() {
                   </span>
                 </div>
                 <div className="telemetry-cell">
-                  <span className="telemetry-cell__label">Foundry + Mutations</span>
-                  <span className="telemetry-cell__value">
-                    {MEASURED_BENCHMARKS.foundryTotalTests}/{MEASURED_BENCHMARKS.foundryTotalTests}{' '}
-                    · {MEASURED_BENCHMARKS.mutationsKilled}/{MEASURED_BENCHMARKS.mutationsTotal}
-                  </span>
+                  <span className="telemetry-cell__label">NoirWallet v2.3.1 Status</span>
+                  <span className="telemetry-cell__value">Review Verified</span>
                   <span className="telemetry-cell__sub">
-                    31 local + 5 fork · 0 Slither vulns
+                    Review screen verified (upstream testnet RPC 503); Order #1 &amp; #2 live
                   </span>
                 </div>
                 <div className="telemetry-cell">
@@ -224,6 +371,358 @@ export function JudgesPage() {
                 </div>
               </div>
             </aside>
+          </div>
+        </section>
+
+        {/* 15-Second Order #1 Step-by-Step Replay */}
+        <section
+          id="order1-replay"
+          className="section-obsidian"
+          aria-labelledby="replay-heading"
+          data-testid="order1-replay-section"
+        >
+          <div className="container">
+            <div className="section-head">
+              <div>
+                <span className="section-kicker">
+                  15-Second Guided Walkthrough · Real BSC Testnet (Chain 97) + Zcash NU8 Order #1
+                </span>
+                <h2 id="replay-heading" className="section-title">
+                  Order #1 Settlement Replay (Open → Shielded ZEC → Equihash → Groth16 → Paid)
+                </h2>
+                <p className="section-desc">
+                  Every step below maps 1-to-1 to a real, immutable transaction on BSC Testnet and
+                  Zcash NU8. Watch the 15-second sequence or click any milestone to inspect the
+                  exact BscScan link and BSC observer view.
+                </p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="btn btn--amber"
+                  data-testid="replay-play-btn"
+                  onClick={() => {
+                    if (replayPlaying) {
+                      setReplayPlaying(false);
+                    } else if (replayStepIndex >= ORDER1_REPLAY_STEPS.length - 1) {
+                      startReplay();
+                    } else {
+                      setReplayPlaying(true);
+                    }
+                  }}
+                >
+                  {replayPlaying
+                    ? 'Pause Replay'
+                    : replayStepIndex >= ORDER1_REPLAY_STEPS.length - 1
+                      ? 'Replay 15s Walkthrough'
+                      : 'Play 15s Replay'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost-dark"
+                  data-testid="replay-reset-btn"
+                  onClick={() => {
+                    setReplayPlaying(false);
+                    setReplayStepIndex(0);
+                  }}
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <div className="lab-controls" style={{ gap: '0.9rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <label htmlFor="replay-progress" className="mono" style={{ fontSize: '0.78rem' }}>
+                  Step {replayStepIndex + 1} / {ORDER1_REPLAY_STEPS.length} ({activeReplayStep.secondMark}s / 15s)
+                </label>
+                <progress
+                  id="replay-progress"
+                  value={replayStepIndex + 1}
+                  max={ORDER1_REPLAY_STEPS.length}
+                  style={{ flex: '1 1 220px', height: '10px', accentColor: 'var(--zcash-amber)' }}
+                />
+              </div>
+
+              <ol
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                  gap: '0.5rem',
+                  listStyle: 'none',
+                  margin: 0,
+                  padding: 0,
+                }}
+              >
+                {ORDER1_REPLAY_STEPS.map((step, idx) => {
+                  const isActive = idx === replayStepIndex;
+                  const isDone = idx < replayStepIndex;
+                  return (
+                    <li key={step.title}>
+                      <button
+                        type="button"
+                        className="btn btn--ghost-dark"
+                        aria-current={isActive ? 'step' : undefined}
+                        data-testid={`replay-step-btn-${idx}`}
+                        onClick={() => {
+                          setReplayPlaying(false);
+                          setReplayStepIndex(idx);
+                        }}
+                        style={{
+                          width: '100%',
+                          textAlign: 'left',
+                          display: 'grid',
+                          gap: '0.15rem',
+                          padding: '0.55rem 0.7rem',
+                          borderColor: isActive
+                            ? 'var(--zcash-amber)'
+                            : isDone
+                              ? 'rgba(16, 185, 129, 0.55)'
+                              : undefined,
+                          background: isActive ? 'rgba(244, 183, 40, 0.12)' : undefined,
+                        }}
+                      >
+                        <span className="mono" style={{ fontSize: '0.7rem', opacity: 0.8 }}>
+                          T+{step.secondMark}s · {isDone ? 'VERIFIED' : isActive ? 'ACTIVE' : 'STEP'}
+                        </span>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>{step.title}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              <div
+                className="telemetry-cell"
+                data-testid="replay-active-card"
+                style={{
+                  borderColor: 'rgba(244, 183, 40, 0.45)',
+                  display: 'grid',
+                  gap: '0.45rem',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '0.5rem',
+                    alignItems: 'center',
+                  }}
+                >
+                  <strong style={{ fontSize: '0.96rem' }}>{activeReplayStep.title}</strong>
+                  <span className="badge badge--amber">{activeReplayStep.chain}</span>
+                </div>
+                <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--obsidian-ink)' }}>
+                  {activeReplayStep.summary}
+                </p>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: '0.76rem',
+                    padding: '0.45rem 0.65rem',
+                    borderRadius: '4px',
+                    background: 'rgba(16, 185, 129, 0.1)',
+                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                  }}
+                >
+                  <strong>BSC Observer View:</strong> {activeReplayStep.bscObserverView}
+                </div>
+                {activeReplayStep.txHash && (
+                  <div style={{ fontSize: '0.78rem' }}>
+                    Live Proof Link:{' '}
+                    <a
+                      href={`https://testnet.bscscan.com/tx/${activeReplayStep.txHash}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ color: 'var(--zcash-amber-bright)' }}
+                    >
+                      <code>{activeReplayStep.txLabel ?? activeReplayStep.txHash}</code> ↗
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Zero-Custody BSC Mainnet (Chain 56) Zcash NU8 Light Client Slot */}
+        <section
+          id="mainnet-lightclient"
+          className="section-obsidian"
+          aria-labelledby="mainnet-lc-heading"
+          data-testid="mainnet-lightclient-panel"
+        >
+          <div className="container">
+            <div className="section-head">
+              <div>
+                <span className="section-kicker">
+                  Zero-Custody BSC Mainnet (Chain 56) · Read-Only Zcash Mainnet NU8 Equihash Light Client
+                </span>
+                <h2 id="mainnet-lc-heading" className="section-title">
+                  {mainnetLightClientData.deployed
+                    ? 'Live on BSC Mainnet (Chain 56): Real Zcash Mainnet NU8 PoW Headers'
+                    : 'Zero-Custody BSC Mainnet (Chain 56) Light Client — Fork Dry-Run Verified'}
+                </h2>
+                <p className="section-desc">
+                  Deploys only read-only PoW verification contracts (<code>ZcashEquihash</code> +{' '}
+                  <code>ZcashHeaderRelay</code> configured for <code>ZCASH_MAINNET</code>, zero user
+                  funds held). Escrow (<code>ZeckoutOrders</code>) intentionally remains on Chain 97
+                  until externally audited.
+                </p>
+              </div>
+              {mainnetLightClientData.deployed ? (
+                <button
+                  type="button"
+                  className="btn btn--amber"
+                  data-testid="read-mainnet-relay-btn"
+                  disabled={loadingMainnetTip}
+                  onClick={() => void inspectMainnetRelay()}
+                >
+                  {loadingMainnetTip ? 'Reading Chain 56…' : 'Read Live Chain-56 Tip'}
+                </button>
+              ) : (
+                <span className="badge badge--amber">
+                  Anvil Chain-56 Fork Verified · Awaiting Mainnet Broadcast
+                </span>
+              )}
+            </div>
+
+            {mainnetTipError && (
+              <div className="refund-revert-banner" role="alert" style={{ marginBottom: '0.9rem' }}>
+                BSC Mainnet RPC error: {mainnetTipError}
+              </div>
+            )}
+
+            {mainnetLightClientData.deployed && mainnetLightClientData.contracts ? (
+              <div className="lab-controls" style={{ gap: '0.9rem' }}>
+                <div className="scorecard-grid">
+                  <div className="telemetry-cell">
+                    <span className="telemetry-cell__label">Chain-56 ZcashHeaderRelay</span>
+                    <a
+                      href={mainnetLightClientData.contracts.ZcashHeaderRelay.bscscanUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ color: 'var(--zcash-amber-bright)', fontSize: '0.78rem', wordBreak: 'break-all' }}
+                    >
+                      <code>{mainnetLightClientData.contracts.ZcashHeaderRelay.address}</code> ↗
+                    </a>
+                    <span className="telemetry-cell__sub">
+                      <a
+                        href={mainnetLightClientData.contracts.ZcashHeaderRelay.sourcifyUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ color: 'var(--jade-bright, #6ee7b7)' }}
+                      >
+                        Sourcify Chain-56 ↗
+                      </a>
+                    </span>
+                  </div>
+                  <div className="telemetry-cell">
+                    <span className="telemetry-cell__label">Verified Zcash Mainnet NU8 Tip</span>
+                    <span className="telemetry-cell__value telemetry-cell__value--jade">
+                      #{mainnetTip ? mainnetTip.height.toString() : mainnetLightClientData.verifiedTip?.height.toLocaleString()}
+                    </span>
+                    <span className="telemetry-cell__sub">
+                      chainWork {mainnetTip ? mainnetTip.chainWork.toString() : mainnetLightClientData.verifiedTip?.chainWork}
+                      {mainnetTip ? ` · live RPC (${mainnetTip.latencyMs}ms)` : ''}
+                    </span>
+                  </div>
+                  <div className="telemetry-cell">
+                    <span className="telemetry-cell__label">submitHeaders() Mainnet Tx</span>
+                    {mainnetLightClientData.submitHeadersTx && (
+                      <a
+                        href={mainnetLightClientData.submitHeadersTx.bscscanUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ color: 'var(--zcash-amber-bright)', fontSize: '0.76rem', wordBreak: 'break-all' }}
+                      >
+                        <code>{mainnetLightClientData.submitHeadersTx.txHash}</code> ↗
+                      </a>
+                    )}
+                    <span className="telemetry-cell__sub">
+                      Total cost: {mainnetLightClientData.totalCostBnb} BNB ({mainnetLightClientData.totalGasUsed} gas)
+                    </span>
+                  </div>
+                </div>
+
+                {mainnetLightClientData.verifiedHeaders.length > 0 && (
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-labelledby={mainnetCaptionId}
+                    className="table-wrapper"
+                  >
+                    <table className="data-table">
+                      <caption id={mainnetCaptionId}>
+                        Real Zcash Mainnet NU8 Equihash (200,9) headers verified live on BSC Mainnet (Chain 56)
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">ZEC Height</th>
+                          <th scope="col">Block Hash (Display)</th>
+                          <th scope="col">nBits</th>
+                          <th scope="col">ZIP-244 blockCommitments</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {mainnetLightClientData.verifiedHeaders.map((hdr) => (
+                          <tr key={hdr.height}>
+                            <th scope="row" className="mono">
+                              #{hdr.height.toLocaleString()}
+                            </th>
+                            <td data-label="Block Hash" className="mono" style={{ fontSize: '0.74rem' }}>
+                              {hdr.hashDisplay.slice(0, 22)}…
+                            </td>
+                            <td data-label="nBits" className="mono">
+                              {hdr.bitsHex}
+                            </td>
+                            <td data-label="blockCommitments" className="mono" style={{ fontSize: '0.74rem' }}>
+                              {hdr.blockCommitments.slice(0, 20)}…
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ) : (
+              mainnetLightClientData.dryRunSummary && (
+                <div className="scorecard-grid">
+                  <div className="telemetry-cell">
+                    <span className="telemetry-cell__label">Fork Dry-Run Verified ZEC Mainnet Range</span>
+                    <span className="telemetry-cell__value telemetry-cell__value--amber">
+                      #{mainnetLightClientData.dryRunSummary.checkpointHeight.toLocaleString()} → #
+                      {mainnetLightClientData.dryRunSummary.verifiedTipHeight.toLocaleString()}
+                    </span>
+                    <span className="telemetry-cell__sub">
+                      {mainnetLightClientData.dryRunSummary.headersCount} consecutive real Zcash
+                      Mainnet NU8 headers · chainWork {mainnetLightClientData.dryRunSummary.chainWork}
+                    </span>
+                  </div>
+                  <div className="telemetry-cell">
+                    <span className="telemetry-cell__label">Measured Chain-56 Gas &amp; Cost</span>
+                    <span className="telemetry-cell__value telemetry-cell__value--jade">
+                      {mainnetLightClientData.dryRunSummary.estimatedCostBnb} BNB
+                    </span>
+                    <span className="telemetry-cell__sub">
+                      {Number(mainnetLightClientData.dryRunSummary.totalGas).toLocaleString()} gas @{' '}
+                      {mainnetLightClientData.dryRunSummary.gasPriceGwei} gwei (0x09 BLAKE2b tamper
+                      reverts {mainnetLightClientData.dryRunSummary.tamperRevertSelector})
+                    </span>
+                  </div>
+                  <div className="telemetry-cell">
+                    <span className="telemetry-cell__label">Custody &amp; Audit Guarantee</span>
+                    <span className="telemetry-cell__value">$0 User Funds</span>
+                    <span className="telemetry-cell__sub">
+                      Read-only PoW light client only · evidence/mainnet-lightclient.json updates
+                      automatically on broadcast
+                    </span>
+                  </div>
+                </div>
+              )
+            )}
           </div>
         </section>
 
@@ -247,8 +746,8 @@ export function JudgesPage() {
                   Order #1 (<code>{LIVE_CHAIN97_FIXTURE.settledOrderId.slice(0, 14)}…</code>)
                   settled trustlessly on Chain 97 via a real Zcash NU8 Ironwood payment and RISC
                   Zero 3.1.0 Groth16 proof (<code>Settled(PaymentProven)</code>). Inspect the exact
-                  public BSC storage and test whether the masked ZEC amount <code>M</code> leaks
-                  the payment value.
+                  public BSC storage and test whether the masked ZEC amount <code>M</code> reveals
+                  the ZEC amount without the off-chain salt.
                 </p>
               </div>
               <button
@@ -296,9 +795,7 @@ export function JudgesPage() {
                 >
                   {activeMaskM.toString()}
                 </span>
-                <span className="stat-card__sub">
-                  Uniform 64-bit mask M = (Z + R) mod 2^64
-                </span>
+                <span className="stat-card__sub">Uniform 64-bit mask M = (Z + R) mod 2^64</span>
               </div>
               <div className="stat-card">
                 <span className="stat-card__label">Bridge / 1Click Status Page</span>
@@ -317,11 +814,12 @@ export function JudgesPage() {
             <div className="chart-panel" data-testid="masked-guess-lab">
               <h3>Interactive Challenge: Guess the ZEC Amount from On-Chain M</h3>
               <p>
-                Every shielded masked order publishes only{' '}
-                <code>M = (Z + R) mod 2^64</code> where{' '}
+                Every shielded masked order publishes only <code>M = (Z + R) mod 2^64</code> where{' '}
                 <code>R = uint64(keccak256(salt32 || paymentRef))</code>. Try any candidate ZEC
                 price below — without the off-chain 32-byte <code>salt</code>, every candidate
-                produces a valid uniform 64-bit mask <code>R</code> (0 bits of price leaked on BSC).
+                produces a valid uniform 64-bit mask <code>R</code> (the ZEC amount field{' '}
+                <code>M</code> reveals nothing without the salt; note that the escrowed BSC
+                settlement asset and amount remain public on BSC).
               </p>
 
               <div
@@ -391,20 +889,27 @@ export function JudgesPage() {
               )}
 
               <p style={{ marginTop: '0.85rem', marginBottom: 0, fontSize: '0.8rem' }}>
-                <strong>Honest privacy scope:</strong> BSC order existence, the escrowed BSC asset
-                (<code>0.0001 tBNB</code> on Order #1), BSC opener/payee addresses (use a fresh
-                payee address), timestamps, and the Zcash anchor block header remain public on BSC.
-                The Zcash txid, payer address, shielded balance, receiver address, and masked ZEC
-                amount never appear on BSC.
+                <strong>Honest privacy scope:</strong> Shielded ZEC sender, note, and recipient stay
+                hidden on Zcash; BSC order existence, the escrowed BSC settlement asset and amount (
+                <code>0.0001 tBNB</code> on Order #1), BSC opener/payee addresses (use a fresh payee
+                address), timestamps, and the Zcash anchor block header remain public on BSC.
               </p>
             </div>
           </div>
         </section>
 
         {/* Live 5-Layer Attack Lab, Zero-Indexer v0.2.0 & Honest Field Comparison */}
-        <section id="live-5-layer" className="section-obsidian" aria-label="Live Chain-97 5-layer audit">
+        <section
+          id="live-5-layer"
+          className="section-obsidian"
+          aria-label="Live Chain-97 5-layer audit"
+        >
           <div className="container">
-            <LiveChain97Lab fixture={LIVE_CHAIN97_FIXTURE} />
+            <LiveChain97Lab
+              fixture={LIVE_CHAIN97_FIXTURE}
+              externalRunAllNonce={runAllNonce}
+              onExternalRunAllComplete={handleRunAllComplete}
+            />
           </div>
         </section>
 

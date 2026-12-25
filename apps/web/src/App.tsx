@@ -72,16 +72,16 @@ export function App() {
           <div className="container hero-grid">
             <div>
               <span className="eyebrow">
-                Shielded Labs × NoirWallet · BNB Chain Privacy Track · Testnets Only
+                Shielded Labs × NoirWallet · BNB Chain Privacy Track · Escrow Testnet Only
               </span>
               <h1 id="hero-heading" className="hero-title">
-                Accept Shielded ZEC. Deliver on BNB Chain Without Bridges or Custodians.
+                Accept Shielded ZEC on BNB Chain.
               </h1>
               <p className="hero-lead">
-                A merchant locks BEP-20, native BNB, or ERC-721 inside <code>ZeckoutOrders</code>{' '}
-                with only a salted hash of its Zcash receiver. Before paying via NoirWallet, the
-                buyer verifies the per-order UIVK locally—so even if the seller shuts down, anyone
-                can prove payment on BSC with RISC Zero Groth16.
+                Accept shielded ZEC on BNB Chain — no bridge, no custodian; merchants receive BNB
+                or USDT. Your Zcash sender, note, and recipient stay shielded on Zcash, while
+                settlement on BSC is backed by an on-chain Zcash Equihash light client and RISC Zero
+                Groth16 proofs.
               </p>
               <div className="hero-actions">
                 <a
@@ -92,7 +92,7 @@ export function App() {
                   Try Live &lt;zeckout-checkout&gt;
                 </a>
                 <a href="./judges" className="btn btn--ghost-dark" data-testid="judges-cta-hero">
-                  30-Second Judge Desk ↗
+                  30-Second Judge Desk &amp; Replay ↗
                 </a>
                 <a
                   href="#watcher-off"
@@ -104,42 +104,43 @@ export function App() {
               </div>
             </div>
 
-            <aside className="hero-telemetry" aria-label="Measured on-chain and SDK verification summary">
+            <aside className="hero-telemetry" aria-label="Plain-language flow and privacy scope">
               <div className="hero-telemetry__header">
-                <span>Measured Verification Telemetry</span>
+                <span>How It Works in 10 Seconds</span>
                 <span className="badge badge--jade">NU8 Groth16 3.1.0 Live on Chain 97</span>
               </div>
               <div className="telemetry-grid">
                 <div className="telemetry-cell">
-                  <span className="telemetry-cell__label">Live NU8 prove() on Chain 97</span>
+                  <span className="telemetry-cell__label">1. Merchant Locks Payout</span>
                   <span className="telemetry-cell__value telemetry-cell__value--amber">
-                    {MEASURED_BENCHMARKS.bscLiveProveGas.toLocaleString()} gas
+                    BNB / USDT / NFT
                   </span>
                   <span className="telemetry-cell__sub">
-                    RISC Zero 3.1.0 (0xe71e6620) · finalize {MEASURED_BENCHMARKS.bscLiveFinalizeGas.toLocaleString()} gas
+                    Escrowed on BSC with only a salted hash of a fresh ZEC receiver
                   </span>
                 </div>
                 <div className="telemetry-cell">
-                  <span className="telemetry-cell__label">Fast EIP-712 Release</span>
+                  <span className="telemetry-cell__label">2. Buyer Pays Shielded ZEC</span>
                   <span className="telemetry-cell__value telemetry-cell__value--jade">
-                    {MEASURED_BENCHMARKS.releaseWithSigAvgGas.toLocaleString()} gas
-                  </span>
-                  <span className="telemetry-cell__sub">Watcher-online avg gas</span>
-                </div>
-                <div className="telemetry-cell">
-                  <span className="telemetry-cell__label">Contracts &amp; Mutations</span>
-                  <span className="telemetry-cell__value">
-                    {MEASURED_BENCHMARKS.foundryTotalTests} tests · {MEASURED_BENCHMARKS.mutationsKilled}/
-                    {MEASURED_BENCHMARKS.mutationsTotal}
+                    100% Orchard UA
                   </span>
                   <span className="telemetry-cell__sub">
-                    2,048 invariant fuzz calls · 0 Slither vulns
+                    NoirWallet or ZIP 321 — zero transparent t-addr, zero bridge
                   </span>
                 </div>
                 <div className="telemetry-cell">
-                  <span className="telemetry-cell__label">Binance-Peg ZEC Exposed</span>
-                  <span className="telemetry-cell__value">$89.5M / 11d</span>
-                  <span className="telemetry-cell__sub">499,999 public transfers · 6,778 addrs</span>
+                  <span className="telemetry-cell__label">3. Trustless BSC Delivery</span>
+                  <span className="telemetry-cell__value">Fast or ZK Proof</span>
+                  <span className="telemetry-cell__sub">
+                    Instant merchant release, or anyone proves payment on-chain
+                  </span>
+                </div>
+                <div className="telemetry-cell">
+                  <span className="telemetry-cell__label">Honest Privacy Boundary</span>
+                  <span className="telemetry-cell__value">ZEC Hidden</span>
+                  <span className="telemetry-cell__sub">
+                    ZEC sender, note &amp; receiver hidden; BSC asset &amp; amount public
+                  </span>
                 </div>
               </div>
             </aside>
@@ -157,9 +158,12 @@ export function App() {
           <div>
             <h2 className="footer-heading">Honesty Labels &amp; Deployment Scope (SPEC §12)</h2>
             <p style={{ margin: '0 0 0.65rem' }}>
-              Testnet only (BSC Testnet chainId 97 &amp; Zcash NU8 testnet branch{' '}
-              <code>{MEASURED_BENCHMARKS.nu8BranchId}</code>). Not audited. Testnet proof of work is
-              not economic security.
+              Escrow contracts remain testnet-only (BSC Testnet chainId 97 &amp; Zcash NU8 testnet
+              branch <code>{MEASURED_BENCHMARKS.nu8BranchId}</code>) and are not externally audited.
+              NoirWallet integration is verified live through the NoirWallet v2.3.1 payment request
+              &amp; transaction review screen (upstream NoirWallet testnet RPC returned 503 during
+              2026-12-25 broadcast testing; Chain-97 Order #1 &amp; #2 Groth16 proofs settled from
+              real Zcash NU8 transactions).
             </p>
             <p style={{ margin: 0 }}>
               Self-operated demo stack: watcher (delegating native witness checks to Rust{' '}

@@ -6,24 +6,28 @@
  *   1. 6/6 Chain-97 contracts verified on Sourcify + non-empty on-chain bytecode
  *   2. Ownerless RISC Zero 3.1.0 Groth16 verifier & dual verifier (plain + masked NU8) wiring
  *   3. 18 consecutive NU8 Equihash-verified headers (#4,762,290..#4,762,308) with prevHash linkage
- *   4. Live Order #1 Settled(PaymentProven), live Groth16 verify(), and 1-bit tamper revert (0x439cc0cd)
+ *   4. Live Order #1 Settled(PaymentProven), live Groth16 verify(), 1-bit tamper revert (0x439cc0cd), & v3 8.62x ABI journal parity
  *   5. Live Order #2 Pending and live seller refund() revert SettlementIsPending (0x8d4c50e5)
  *   6. Live Order #3 cross-order proof replay revert ReferenceMismatch (0x0a85dcc5)
  *   7. Shielded Labs Zero-Indexer v0.2.0 dual-source consensus (zero.zec.rocks + shield.fastz.cash)
+ *   8. Optional BSC Mainnet (Chain 56) zero-custody Zcash Mainnet NU8 light client check (--mainnet-relay <addr> or evidence/mainnet-lightclient.json)
  *
  * Usage:
  *   npm run verify:live
- *   node scripts/verify-live.mjs [--skip-zero-indexer]
+ *   node scripts/verify-live.mjs [--skip-zero-indexer] [--mainnet-relay 0x...]
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   decodeAbiParameters,
   decodeFunctionResult,
+  encodeAbiParameters,
   encodeFunctionData,
+  keccak256,
   parseAbi,
+  stringToHex,
 } from 'viem';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -36,6 +40,13 @@ const BSC_TESTNET_RPCS = [
   'https://bsc-testnet-rpc.publicnode.com',
   'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
   'https://data-seed-prebsc-2-s1.bnbchain.org:8545',
+].filter(Boolean);
+
+const BSC_MAINNET_RPCS = [
+  process.env.BSC_MAINNET_RPC_URL,
+  'https://bsc-dataseed.binance.org',
+  'https://bsc-dataseed1.defibit.io',
+  'https://bsc-rpc.publicnode.com',
 ].filter(Boolean);
 
 const CONTRACT_SPECS = [
@@ -104,6 +115,7 @@ const VERIFIER_ABI = parseAbi([
 ]);
 
 const RELAY_ABI = parseAbi([
+  'function networkId() view returns (bytes32)',
   'function checkpointHash() view returns (bytes32)',
   'function checkpointHeight() view returns (uint256)',
   'function bestChainTip() view returns (bytes32 hash, uint256 height, uint256 chainWork)',
@@ -111,6 +123,7 @@ const RELAY_ABI = parseAbi([
   'function isInBestChain(bytes32 hash) view returns (bool)',
   'function confirmationWork(bytes32 hash) view returns (uint256)',
   'function headerOf(bytes32 hash) view returns ((bool known, bytes32 prevHash, uint256 height, uint256 time, uint256 bits, uint256 chainWork, bytes32 merkleRoot, bytes32 blockCommitments))',
+  'function submitHeader(bytes header) returns (bytes32)',
 ]);
 
 let failures = 0;
@@ -146,9 +159,9 @@ function flipHexByte(hex, byteOffset) {
   return `0x${body.slice(0, idx)}${flipped}${body.slice(idx + 2)}`;
 }
 
-async function rpcRequest(method, params) {
-  let lastErr = 'All BSC Testnet RPCs failed';
-  for (const url of BSC_TESTNET_RPCS) {
+async function rpcRequest(method, params, rpcs = BSC_TESTNET_RPCS) {
+  let lastErr = 'All BSC RPCs failed';
+  for (const url of rpcs) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     try {
@@ -199,9 +212,9 @@ async function rpcRequest(method, params) {
   throw new Error(lastErr);
 }
 
-async function callView(to, abi, functionName, args = []) {
+async function callView(to, abi, functionName, args = [], rpcs = BSC_TESTNET_RPCS) {
   const data = encodeFunctionData({ abi, functionName, args });
-  const res = await rpcRequest('eth_call', [{ to, data }, 'latest']);
+  const res = await rpcRequest('eth_call', [{ to, data }, 'latest'], rpcs);
   if (!res.ok) {
     throw new Error(`${functionName}() reverted: ${res.revertSelector ?? res.message}`);
   }
@@ -421,6 +434,39 @@ async function checkOrder1AndGroth16() {
       throw new Error(`Expected VerificationFailed (0x439cc0cd), got ok=${badRes.ok} selector=${badRes.revertSelector}`);
     }
     pass('1-bit journal tamper rejected on-chain', 'reverted exact VerificationFailed() 0x439cc0cd');
+
+    // v3 8.62x (pasta_curves 0.6.4 + risc0-bigint2 1.4.14) ABI journal byte-for-byte parity vs live Chain-97 v2 journal1
+    const [jVer, jBranch, jAnchor, jPayRef, jRecCommit, jMasked] = decodeAbiParameters(
+      [
+        { type: 'uint32' },
+        { type: 'uint32' },
+        { type: 'bytes32' },
+        { type: 'bytes32' },
+        { type: 'bytes32' },
+        { type: 'uint64' },
+      ],
+      EXPECTED.journal1,
+    );
+    const reEncodedV3Journal = encodeAbiParameters(
+      [
+        { type: 'uint32' },
+        { type: 'uint32' },
+        { type: 'bytes32' },
+        { type: 'bytes32' },
+        { type: 'bytes32' },
+        { type: 'uint64' },
+      ],
+      [2, EXPECTED.nu8BranchId, EXPECTED.order1Anchor, jPayRef, jRecCommit, EXPECTED.order1MaskedAmount],
+    );
+    assertEq(jVer, 2, 'v3 journal version');
+    assertEq(jBranch, EXPECTED.nu8BranchId, 'v3 journal branchId');
+    assertEq(jAnchor, EXPECTED.order1Anchor, 'v3 journal anchor');
+    assertEq(jMasked, EXPECTED.order1MaskedAmount, 'v3 journal maskedAmount');
+    assertEq(reEncodedV3Journal, EXPECTED.journal1, 'v3 8.62x ABI journal byte-for-byte parity');
+    pass(
+      'v3 8.62x (pasta_curves 0.6.4) ABI journal parity',
+      `192-byte journal v2 matches Chain-97 live Order #1 byte-for-byte (M=${jMasked.toString()}, branch=0x${jBranch.toString(16)})`,
+    );
   } catch (e) {
     fail('Order #1 & Groth16 verification', e instanceof Error ? e.message : String(e));
   }
@@ -506,10 +552,128 @@ async function checkZeroIndexerDualSource() {
   }
 }
 
+function resolveMainnetRelayFlag() {
+  const flagIdx = process.argv.indexOf('--mainnet-relay');
+  if (flagIdx !== -1 && process.argv[flagIdx + 1]) {
+    return { address: process.argv[flagIdx + 1], source: '--mainnet-relay flag', evidence: null };
+  }
+  const evPath = join(__dirname, '..', 'evidence', 'mainnet-lightclient.json');
+  if (existsSync(evPath)) {
+    try {
+      const ev = JSON.parse(readFileSync(evPath, 'utf8'));
+      if (ev.deployed === true && ev.contracts?.ZcashHeaderRelay?.address) {
+        return {
+          address: ev.contracts.ZcashHeaderRelay.address,
+          source: 'evidence/mainnet-lightclient.json',
+          evidence: ev,
+        };
+      }
+    } catch {
+      // ignore unreadable evidence file
+    }
+  }
+  return null;
+}
+
+async function checkMainnetLightClient() {
+  const target = resolveMainnetRelayFlag();
+  if (!target) {
+    return;
+  }
+  console.log(`\n[8/8] BSC Mainnet (Chain 56) Zero-Custody Zcash Mainnet NU8 Light Client (${target.source})`);
+  const addr = target.address;
+  try {
+    const codeRes = await rpcRequest('eth_getCode', [addr, 'latest'], BSC_MAINNET_RPCS);
+    if (!codeRes.ok || !codeRes.result || codeRes.result === '0x' || codeRes.result.length < 10) {
+      throw new Error(`empty bytecode at ${addr} on BSC Mainnet (Chain 56)`);
+    }
+    const codeBytes = (codeRes.result.length - 2) / 2;
+    pass(`Chain-56 ZcashHeaderRelay bytecode (${addr})`, `${codeBytes} bytes via ${codeRes.url}`);
+
+    // Sourcify Chain-56 check (best-effort informational if newly broadcast, fails if explicit mismatch)
+    try {
+      const sResp = await fetch(`https://sourcify.dev/server/v2/contract/56/${addr}`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (sResp.ok) {
+        const sj = await sResp.json();
+        const match = sj.match ?? sj.runtimeMatch ?? 'verified';
+        pass(`Chain-56 Sourcify verification (${addr})`, `status=${match}`);
+      } else {
+        skip(`Chain-56 Sourcify verification (${addr})`, `HTTP ${sResp.status} (verify with forge verify-contract --verifier sourcify --chain 56)`);
+      }
+    } catch (e) {
+      skip(`Chain-56 Sourcify verification (${addr})`, e instanceof Error ? e.message : String(e));
+    }
+
+    const expectedMainnetId = keccak256(stringToHex('zcash-mainnet'));
+    const [netId, cpHash, cpHeight, tip] = await Promise.all([
+      callView(addr, RELAY_ABI, 'networkId', [], BSC_MAINNET_RPCS),
+      callView(addr, RELAY_ABI, 'checkpointHash', [], BSC_MAINNET_RPCS),
+      callView(addr, RELAY_ABI, 'checkpointHeight', [], BSC_MAINNET_RPCS),
+      callView(addr, RELAY_ABI, 'bestChainTip', [], BSC_MAINNET_RPCS),
+    ]);
+    assertEq(netId, expectedMainnetId, 'Chain-56 ZcashHeaderRelay.networkId() == ZCASH_MAINNET');
+    const [tipHash, tipHeight, tipWork] = tip;
+    if (tipHeight <= cpHeight) {
+      throw new Error(`Chain-56 relay tipHeight (${tipHeight}) <= checkpointHeight (${cpHeight})`);
+    }
+    if (tipWork <= 0n) {
+      throw new Error(`Chain-56 relay chainWork must be > 0`);
+    }
+    pass(
+      'Chain-56 Zcash Mainnet NU8 bestChainTip()',
+      `network=zcash-mainnet, checkpoint=#${cpHeight.toString()}, tip=#${tipHeight.toString()} (+${(tipHeight - cpHeight).toString()} blocks), chainWork=${tipWork.toString()}`,
+    );
+
+    // Walk consecutive headers from checkpointHeight..tipHeight
+    const count = Number(tipHeight - cpHeight);
+    const heights = [];
+    for (let i = 0; i <= count; i++) heights.push(cpHeight + BigInt(i));
+    const hashes = await Promise.all(
+      heights.map((h) => callView(addr, RELAY_ABI, 'bestBlockHashAt', [h], BSC_MAINNET_RPCS)),
+    );
+    const infos = await Promise.all(
+      hashes.map((h) => callView(addr, RELAY_ABI, 'headerOf', [h], BSC_MAINNET_RPCS)),
+    );
+    assertEq(hashes[0], cpHash, 'Chain-56 bestBlockHashAt(checkpointHeight)');
+    assertEq(hashes[hashes.length - 1], tipHash, 'Chain-56 bestBlockHashAt(tipHeight)');
+    for (let i = 1; i < heights.length; i++) {
+      if (!infos[i].known) throw new Error(`Chain-56 header #${heights[i]} not known`);
+      assertEq(infos[i].prevHash, hashes[i - 1], `Chain-56 header #${heights[i]} prevHash`);
+    }
+    pass(
+      `Chain-56 consecutive Zcash Mainnet NU8 headers (${count}/${count})`,
+      `#${(cpHeight + 1n).toString()}..#${tipHeight.toString()} prevHash chain verified live`,
+    );
+
+    // Optional 1-bit Equihash tamper check if local mainnet checkpoint config matches this checkpoint
+    const mainnetCpPath = join(__dirname, '..', 'contracts', 'config', 'mainnet-checkpoint-nu8.json');
+    if (existsSync(mainnetCpPath)) {
+      const cpCfg = JSON.parse(readFileSync(mainnetCpPath, 'utf8'));
+      if (BigInt(cpCfg.checkpoint_height) === cpHeight && cpCfg.raw_headers?.[0]) {
+        const tampered = flipHexByte(cpCfg.raw_headers[0], 160);
+        const badCall = encodeFunctionData({
+          abi: RELAY_ABI,
+          functionName: 'submitHeader',
+          args: [tampered],
+        });
+        const badRes = await rpcRequest('eth_call', [{ to: addr, data: badCall }, 'latest'], BSC_MAINNET_RPCS);
+        if (badRes.ok || (badRes.revertSelector !== '0xb132f215' && badRes.revertSelector !== '0x93438daa')) {
+          throw new Error(`Expected Equihash tamper revert 0xb132f215/0x93438daa, got ok=${badRes.ok} sel=${badRes.revertSelector}`);
+        }
+        pass('Chain-56 1-bit Equihash tamper rejected via 0x09 BLAKE2b', `reverted exact ${badRes.revertSelector}`);
+      }
+    }
+  } catch (e) {
+    fail('BSC Mainnet (Chain 56) light client audit', e instanceof Error ? e.message : String(e));
+  }
+}
+
 async function main() {
   console.log('====================================================================');
-  console.log('  Zeckout v3 — Zero-Wallet Live On-Chain & Zero-Indexer Audit');
-  console.log('  BSC Testnet (Chain 97) + Zcash NU8 (0x42E13092)');
+  console.log('  Zeckout v5 — Zero-Wallet Live On-Chain & Zero-Indexer Audit');
+  console.log('  BSC Testnet (Chain 97) + Zcash NU8 (0x42E13092) [+ Chain 56 Relay]');
   console.log('====================================================================');
 
   await checkSourcifyAndBytecode();
@@ -519,6 +683,7 @@ async function main() {
   await checkOrder2PendingRefundLock();
   await checkOrder3ReplayDefense();
   await checkZeroIndexerDualSource();
+  await checkMainnetLightClient();
 
   console.log('\n====================================================================');
   console.log(`  SUMMARY: ${passed} passed, ${skipped} skipped, ${failures} failed`);

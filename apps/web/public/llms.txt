@@ -1,34 +1,36 @@
 # Zeckout — Shielded ZEC Checkout for BNB Chain
 
-> Trustless shielded ZEC (NU8 Ironwood) checkout and native BNB / BEP-20 / ERC-721 escrow settlement on BNB Smart Chain — zero bridge, zero wrapped ZEC, zero transparent Zcash address, zero custodian.
+> Accept shielded ZEC on BNB Chain — no bridge, no custodian; merchants receive BNB or USDT (or any BEP-20 / ERC-721).
 
 ## Key Links
 - Live Storefront: https://zeckout.sidecoo.com/
-- 30-Second Judge Verification Desk: https://zeckout.sidecoo.com/judges
-- Independent Top-Level Receipt & WASM UIVK Verifier: https://zeckout.sidecoo.com/verify.html
+- 30-Second Judge Verification Desk (1-Click Run All + 15s Replay): https://zeckout.sidecoo.com/judges
+- Independent Top-Level Receipt, WASM UIVK & Selective Audit Exporter (JSON / Formula-Safe CSV): https://zeckout.sidecoo.com/verify.html
 - Machine-Readable Summary: https://zeckout.sidecoo.com/llms.txt
 - Source Repository: https://github.com/sidecoo/zeckout
 - Demo Video: https://youtu.be/s3_mptdgynQ
 - License: MIT
 
 ## Deployment Scope & Honesty Labels
-- Networks: BSC Testnet (chainId 97) and Zcash NU8 Testnet (branchId 0x42E13092).
-- Audit status: Not externally audited; testnets only (no unaudited mainnet escrow deployment).
-- Prover hardware: Normal merchant-online checkouts require 0 GPU (fast EIP-712 release, 48,954 avg gas). Emergency watcher-off force-settlement (prove()) requires an NVIDIA GPU (CUDA) or delegated prover; zero browser-side zkVM proving.
+- Escrow networks: BSC Testnet (chainId 97) and Zcash NU8 Testnet (branchId 0x42E13092). Escrow contracts are NOT externally audited and remain testnet-only.
+- Zero-custody BSC Mainnet (Chain 56) Zcash NU8 Light Client: read-only ZcashEquihash + ZcashHeaderRelay deploy & real Zcash Mainnet NU8 header verification script (`scripts/deploy-mainnet-lightclient.mjs`, zero user funds held) dry-run verified on an Anvil Chain-56 fork; live status tracked in `evidence/mainnet-lightclient.json`.
+- NoirWallet integration status: Verified live through NoirWallet v2.3.1 payment request & transaction review screen (`@rhea-finance/zcash-wallet-adapter@0.2.14`, `Funding source: Shield`, `seam1:` memo) on https://zeckout.sidecoo.com/; upstream NoirWallet testnet RPC (`zcash-wallet-grpc-testnet.deltarpc.com`) returned HTTP 503 during the 2026-12-25 broadcast session, so no NoirWallet broadcast tx hash is claimed. On-chain Groth16 settlement is proven live via Chain-97 Order #1 (`ProofOnly`) and Order #2 (`PayerEnforceable`) from real Zcash NU8 shielded transactions.
+- Prover hardware: Normal merchant-online checkouts require 0 GPU (fast EIP-712 release, 48,954 avg gas). Emergency watcher-off force-settlement (`prove()`) requires an NVIDIA GPU (CUDA) or delegated prover; zero browser-side zkVM proving.
 - Verifier immutability: RiscZeroGroth16Verifier 3.1.0 is ownerless with zero admin/pause/upgrade keys (redeploy-on-bug policy).
 
 ## One-Command Zero-Wallet Live Audit
 ```bash
 npm install && npm run build && npm run verify:live
 ```
-Verifies 21/21 checks against live public endpoints (zero wallet, zero private key):
+Verifies live public endpoints (zero wallet, zero private key):
 - 6/6 Chain-97 Sourcify contracts + non-empty bytecode
 - Dual verifier wiring (plain v1 + masked v2 NU8) & ownerless RISC Zero 3.1.0 verifier
 - 18 consecutive real Zcash NU8 Equihash (200,9) headers (#4,762,290..#4,762,308, chainWork 2,467,727)
-- Live Order #1 Settled(PaymentProven) + live Groth16 verify() + 1-bit tamper revert (0x439cc0cd)
+- Live Order #1 Settled(PaymentProven) + live Groth16 verify() + 1-bit tamper revert (0x439cc0cd) + v3 8.62x ABI journal parity
 - Live Order #2 Pending + adversarial seller refund() revert SettlementIsPending (0x8d4c50e5)
 - Live Order #3 cross-order proof replay revert ReferenceMismatch (0x0a85dcc5)
 - Live Shielded Labs Zero-Indexer v0.2.0 same-height dual-source consensus (zero.zec.rocks + shield.fastz.cash)
+- Optional `--mainnet-relay <addr>` (or auto-loaded from `evidence/mainnet-lightclient.json` when deployed) for Chain-56 zero-custody Zcash Mainnet NU8 light client audit
 
 ## Deployed BSC Testnet (Chain 97) Contracts (6/6 Sourcify Verified)
 - ZeckoutOrders (Escrow & ZcashFinalityGate): 0x3b25cDec0D652923921B34a9D5Cc261955f2B56b (Sourcify exact_match)
@@ -51,7 +53,7 @@ Verifies 21/21 checks against live public endpoints (zero wallet, zero private k
   - orderId: 0x57e89e3151c1ca9b695c0501a8d4f868f41222f3c2ee0b58e9c3b09d7cfcdafd
 
 ## Verified Engineering Scorecard
-- Live Chain-97 + Zero-Indexer audit (npm run verify:live): 21/21 PASS
+- Live Chain-97 + Zero-Indexer audit (npm run verify:live): 22/22 PASS (incl. v3 8.62x ABI journal parity)
 - Foundry smart contracts: 31/31 local (incl. ZeckoutPayable.sol + 2,048 invariant calls) + 5/5 BSC Testnet fork = 36/36 PASS
 - Mutation testing (contracts/scripts/run-mutations.py): 5/5 KILLED (100%)
 - Slither static analysis: 0 genuine vulnerabilities
@@ -59,13 +61,13 @@ Verifies 21/21 checks against live public endpoints (zero wallet, zero private k
 - SDK (@zeckout/sdk): @rhea-finance/zcash-wallet-adapter@0.2.14, 60/60 official Zcash ZIP-316 vectors, 70 KB orchard 0.17 WASM UIVK deriver, Zero-Indexer v0.2.0 gRPC-Web client
 - Merchant presets: BEP-20 escrow, Native BNB ProofOnly, ERC-721 tokenId #0, and 0-BNB New Wallet Gas Funding (trustless ZEC -> Native BNB)
 
-## Honest Field Comparison (ZEC x BNB Chain Track)
-- Zeckout: On-chain Equihash (200,9) PoW light client (~626k gas/header linear; >95% compression path via ZIP-221 FlyClient) + 100% shielded NU8 Ironwood Orchard-only UA + ownerless RISC Zero 3.1.0 Groth16 + masked amount M + Zero-Indexer v0.2.0 dual-source consensus + ZeckoutPayable.sol.
-- Zelay (samraddhsingh20/zelay-bnb): On-chain Solidity Equihash (200,9) light client (413k gas/header batched locally), but settles into transparent t2... P2SH with public amounts and requires custom CLI collection.
-- Tearoff (chenyiheng162-byte/tearoff): Off-chain Orchard OCK receipts + BNB Attestation Service (BAS), no on-chain Zcash verification on BSC (trusted treasurer release).
-- Underpass (linoxbt/Underpass) & Payhatch (promise-paula/payhatch): Mainnet NoirWallet UX routed via NEAR Intents 1Click solver; zero custom on-chain Zcash verification contracts on BSC.
+## Honest Field Comparison (ZEC x BNB Chain Track, Updated 2026-12-26)
+- Zeckout: Full ZIP-218 on-chain Equihash (200,9) PoW light client (~626k gas/header linear; >95% compression path via ZIP-221 FlyClient, arXiv:2604.26736) + 100% shielded NU8 Ironwood Orchard-only UA (v7 + v6) + ownerless RISC Zero 3.1.0 Groth16 (349.8k gas, zero OCK/txid calldata) + masked amount M + Zero-Indexer v0.2.0 dual-source consensus + ZeckoutPayable.sol + per-order selective UIVK JSON/Formula-Safe CSV audit export.
+- Zelay (samraddhsingh20/zelay-bnb): On-chain Solidity Equihash (200,9) light client (413k gas/header batched locally), settles into transparent t2... P2SH with public amounts and requires custom CLI collection.
+- Tearoff (chenyiheng162-byte/tearoff): Main path uses off-chain Orchard OCK receipts + BNB Attestation Service (BAS) with a trusted treasurer. On 2026-12-25 added `ShieldedPaymentVerifier.sol` (single-block Solidity Equihash + ChaCha20 + Pallas + Sinsemilla, ~2.4M gas, not yet deployed to public BSC). Key engineering differences vs Zeckout: (1) backstop passes OCK in public BSC calldata (exposing payment amount, recipient, memo, and txid), (2) ~2.4M gas vs Zeckout's 349.8k gas (6.86x higher), (3) single-block check without ZIP-218 cumulative PoW difficulty chain, and (4) v6 transactions only (no NU8 v7 support).
+- Underpass (linoxbt/Underpass) & Payhatch (promise-paula/payhatch): Mainnet NoirWallet UX routed via NEAR Intents 1Click solver; zero custom on-chain Zcash verification contracts on BSC (Payhatch deposits into transparent t1... addresses; Underpass routes through NEAR private shards + 1Click).
 - NoirRail (LHorTL/bnb-noirrail): Zcash signed-message auth + 1Click quotes + 0-BNB gas funding; no on-chain Zcash PoW or shielded payment proof.
 
 ## Privacy Boundary (Private vs Public)
-- Private: Payer Zcash address, balance, and spend history; opener Zcash receiver (only keccak256(salt32 || receiver43) on BSC); Zcash txid (zero bytes written to BSC); ZEC payment amount in masked mode (M = (Z + R) mod 2^64).
-- Public: BSC order existence, escrowed BSC asset and amount, BSC opener/payee addresses (fresh payee recommended), timestamps, paymentRef, settlementKind, and proof anchor header.
+- Private (hidden on Zcash): Payer Zcash address, shielded balance, spend history, note, and opener Zcash receiver (only keccak256(salt32 || receiver43) on BSC); Zcash txid (never written to BSC); ZEC payment amount in masked mode (M = (Z + R) mod 2^64).
+- Public (visible on BSC): BSC order existence, escrowed BSC settlement asset and amount, BSC opener/payee addresses (fresh payee recommended), timestamps, paymentRef, settlementKind, and proof anchor header.

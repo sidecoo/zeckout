@@ -1,6 +1,7 @@
 import rawVisibility from '../../../../visibility.json';
 import rawEvidence from '../../../../evidence.json';
 import rawBinancePegStats from '../../../../research/data/binance-peg-zec/stats.json';
+import rawMainnetLightClient from '../../../../evidence/mainnet-lightclient.json';
 
 export type VisibilityActor =
   | 'public'
@@ -83,9 +84,83 @@ export interface BinancePegStats {
   };
 }
 
+export interface MainnetLightClientHeaderMeta {
+  height: number;
+  hashInternal: string;
+  hashDisplay: string;
+  prevHashInternal: string;
+  time: number;
+  bits: number;
+  bitsHex: string;
+  merkleRoot: string;
+  blockCommitments: string;
+}
+
+export interface MainnetLightClientEvidence {
+  deployed: boolean;
+  custody: string;
+  chainId: number;
+  network: string;
+  zcashNetwork: string;
+  deployedAtUtc?: string;
+  dryRunVerifiedAtUtc?: string;
+  gasPriceGwei?: number;
+  totalGasUsed?: string;
+  totalCostBnb?: string;
+  dryRunSummary?: {
+    forkRpc: string;
+    gasPriceGwei: number;
+    equihashGas: string;
+    relayGas: string;
+    submitHeadersGas: string;
+    totalGas: string;
+    estimatedCostBnb: string;
+    headersCount: number;
+    checkpointHeight: number;
+    verifiedTipHeight: number;
+    chainWork: string;
+    tamperRevertSelector: string;
+  };
+  contracts: null | {
+    ZcashEquihash: {
+      address: string;
+      deployTx: string;
+      gasUsed: string;
+      bscscanUrl: string;
+      sourcifyUrl: string;
+    };
+    ZcashHeaderRelay: {
+      address: string;
+      deployTx: string;
+      gasUsed: string;
+      bscscanUrl: string;
+      sourcifyUrl: string;
+    };
+  };
+  submitHeadersTx: null | {
+    txHash: string;
+    gasUsed: string;
+    bscscanUrl: string;
+  };
+  checkpoint?: {
+    height: number;
+    hashInternal: string;
+    hashDisplay: string;
+  };
+  verifiedTip?: {
+    height: number;
+    hashInternal: string;
+    hashDisplay: string;
+    chainWork: string;
+  };
+  verifiedHeaders: MainnetLightClientHeaderMeta[];
+  tamperRevertSelector?: string;
+}
+
 export const visibilityData = rawVisibility as VisibilityMatrix;
 export const evidenceData = rawEvidence as EvidenceRecord[];
 export const binancePegStats = rawBinancePegStats as unknown as BinancePegStats;
+export const mainnetLightClientData = rawMainnetLightClient as unknown as MainnetLightClientEvidence;
 
 export const MEASURED_BENCHMARKS = {
   bscGroth16VerifierGas: 237_811,

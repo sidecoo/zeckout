@@ -11,7 +11,13 @@ import {
   type Address,
   type CheckoutPayload,
 } from '@zeckout/sdk';
-import { decodeReceiptFragment, parseReceiptJson, triggerReceiptDownload } from '../lib/receipt.js';
+import {
+  buildSelectiveUivkAuditPackage,
+  decodeReceiptFragment,
+  parseReceiptJson,
+  triggerReceiptDownload,
+  triggerSelectiveAuditDownload,
+} from '../lib/receipt.js';
 import { fetchLiveOrderSnapshot, type LiveOrderSnapshot } from '../lib/bscLive.js';
 import { ZECKOUT_ORDERS_TESTNET } from '../data/catalog.js';
 
@@ -348,6 +354,72 @@ export function VerifyPage() {
                 <br />
                 receiverCommitment: {report.computedCommitment}
               </code>
+            </div>
+
+            <div className="telemetry-cell" data-testid="selective-uivk-audit-export">
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.6rem',
+                }}
+              >
+                <div>
+                  <span className="telemetry-cell__label">
+                    Selective Single-Order UIVK Audit Export (JSON &amp; Formula-Safe CSV)
+                  </span>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--obsidian-muted)', margin: '0.3rem 0 0' }}>
+                    Share cryptographic proof for <strong>one</strong> order without exporting a
+                    full-wallet viewing key. CSV output neutralizes leading <code>=</code>,{' '}
+                    <code>+</code>, <code>-</code>, <code>@</code>, tab, and CR characters against
+                    spreadsheet formula injection.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <button
+                    type="button"
+                    className="btn btn--ghost-dark"
+                    data-testid="export-audit-json-btn"
+                    onClick={() => {
+                      const onChainStatus =
+                        report.onChain && report.onChain.status > 0
+                          ? `${STATUS_NAMES[report.onChain.status] ?? report.onChain.status}(${KIND_NAMES[report.onChain.settlementKind] ?? ''})`
+                          : 'unverified-offline';
+                      const pkg = buildSelectiveUivkAuditPackage(payload, {
+                        paymentRef: report.computedPaymentRef,
+                        receiverCommitment: report.computedCommitment,
+                        uivkPallasMatch: report.uivkDerivedMatch,
+                        onChainStatus,
+                      });
+                      triggerSelectiveAuditDownload(pkg, 'json');
+                    }}
+                  >
+                    Export Selective Audit JSON
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--amber"
+                    data-testid="export-audit-csv-btn"
+                    onClick={() => {
+                      const onChainStatus =
+                        report.onChain && report.onChain.status > 0
+                          ? `${STATUS_NAMES[report.onChain.status] ?? report.onChain.status}(${KIND_NAMES[report.onChain.settlementKind] ?? ''})`
+                          : 'unverified-offline';
+                      const pkg = buildSelectiveUivkAuditPackage(payload, {
+                        paymentRef: report.computedPaymentRef,
+                        receiverCommitment: report.computedCommitment,
+                        uivkPallasMatch: report.uivkDerivedMatch,
+                        onChainStatus,
+                      });
+                      triggerSelectiveAuditDownload(pkg, 'csv');
+                    }}
+                  >
+                    Export Formula-Safe CSV
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div className="telemetry-cell">

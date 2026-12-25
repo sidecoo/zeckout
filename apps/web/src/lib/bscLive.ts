@@ -13,6 +13,12 @@ export const BSC_TESTNET_RPCS = [
   'https://data-seed-prebsc-2-s1.bnbchain.org:8545',
 ] as const;
 
+export const BSC_MAINNET_RPCS = [
+  'https://bsc-dataseed.binance.org',
+  'https://bsc-dataseed1.defibit.io',
+  'https://bsc-rpc.publicnode.com',
+] as const;
+
 export const RELAY_ABI = parseAbi([
   'function bestChainTip() view returns (bytes32 hash, uint256 height, uint256 chainWork)',
   'function isInBestChain(bytes32 hash) view returns (bool)',
@@ -170,9 +176,12 @@ export interface LiveRelayTip {
   latencyMs: number;
 }
 
-export async function fetchLiveRelayTip(relayAddress: Address): Promise<LiveRelayTip> {
+export async function fetchLiveRelayTip(
+  relayAddress: Address,
+  rpcs: readonly string[] = BSC_TESTNET_RPCS,
+): Promise<LiveRelayTip> {
   const data = encodeFunctionData({ abi: RELAY_ABI, functionName: 'bestChainTip' });
-  const res = await rawEthCall({ to: relayAddress, data });
+  const res = await rawEthCall({ to: relayAddress, data }, rpcs);
   if (!res.ok || !res.returnData) {
     throw new Error(res.revertLabel ?? 'bestChainTip reverted');
   }

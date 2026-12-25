@@ -1,0 +1,24 @@
+{
+  "description": "Consensus parameters of a zero-custody ZcashHeaderRelay that follows Zcash Mainnet NU8 (contracts/script/DeployMainnetLightClient.s.sol). Verified against ZcashHeaderRelay.RelayParams, Zebra consensus rules, ZIP 218, and ZIP 259.",
+  "zcashNetwork": "zcash-mainnet",
+  "displayName": "Zcash Mainnet",
+  "powLimit": "0x0007ffff00000000000000000000000000000000000000000000000000000000",
+  "powLimitBits": "0x1f07ffff",
+  "minDifficultyBlocks": false,
+  "minDifficultyStartHeight": 0,
+  "maxTimeStartHeight": 0,
+  "nu7ActivationHeight": 3543405,
+  "preNu7TargetSpacing": 75,
+  "preNu7AveragingWindow": 17,
+  "postNu7TargetSpacing": 25,
+  "postNu7AveragingWindow": 102,
+  "minCheckpointHeight": 653600,
+  "notes": {
+    "networkId": "keccak256(\"zcash-mainnet\") = ZCASH_MAINNET in src/relay/IZcashHeaderRelay.sol",
+    "powLimit": "PoWLimit = 2^243 - 1, rounded through its compact form 0x1f07ffff (0x07ffff << 224)",
+    "minDifficultyBlocks": "Mainnet never allows minimum-difficulty fallback blocks (enforced in ZcashHeaderRelay._validateParams)",
+    "maxTimeStartHeight": "Mainnet enforces time <= medianTimePast + 90 minutes at every height",
+    "nu7ActivationHeight": "Zcash Mainnet NU7 activation height (25s block spacing, 102-block averaging window per ZIP 218)",
+    "minCheckpointHeight": "Mainnet Blossom activation height (653,600)"
+  }
+}

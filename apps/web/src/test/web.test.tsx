@@ -10,10 +10,14 @@ import { WatcherOffLab } from '../components/WatcherOffLab.js';
 import { JudgesPage } from '../judges/JudgesPage.js';
 import { VerifyPage } from '../verify/VerifyPage.js';
 import {
+  buildSelectiveUivkAuditPackage,
   buildVerifyPageUrl,
   decodeReceiptFragment,
   parseReceiptJson,
+  sanitizeCsvFormulaCell,
   serializeReceiptJson,
+  serializeSelectiveAuditCsv,
+  serializeSelectiveAuditJson,
 } from '../lib/receipt.js';
 import {
   applyTamperScenario,
@@ -513,6 +517,71 @@ describe('Zeckout Web — <zeckout-checkout> Custom Element & Watcher-Off Lab', 
     expect(llmsContent).not.toMatch(/<!doctype html/i);
     expect(llmsContent).toContain('Zelay');
     expect(llmsContent).toContain('0.2.14');
+    expect(llmsContent).toContain('ShieldedPaymentVerifier.sol');
+    expect(llmsContent).not.toMatch(/zero bits leaked|zero leaks/i);
+  });
+
+  it('v5 upgrades: /judges renders 1-click Run All, 15s Order #1 replay, Chain-56 slot & VerifyPage exports Formula-Safe UIVK audit CSV/JSON', async () => {
+    // 1. Formula-injection neutralization unit checks (CWE-1236)
+    expect(sanitizeCsvFormulaCell('=CMD|"/C calc"!A0')).toBe(`"'=CMD|""/C calc""!A0"`);
+    expect(sanitizeCsvFormulaCell('+1+1')).toBe(`'+1+1`);
+    expect(sanitizeCsvFormulaCell('-2+3')).toBe(`'-2+3`);
+    expect(sanitizeCsvFormulaCell('@SUM(A1:A2)')).toBe(`'@SUM(A1:A2)`);
+    expect(sanitizeCsvFormulaCell('  =HYPERLINK("http://evil")')).toBe(`"'  =HYPERLINK(""http://evil"")"`);
+    expect(sanitizeCsvFormulaCell('\t=1+1')).toBe(`'\t=1+1`);
+    expect(sanitizeCsvFormulaCell('plain-safe-memo')).toBe('plain-safe-memo');
+
+    // 2. Selective single-order UIVK audit package JSON + CSV round-trip
+    const bundle = buildOrderBundle(STORE_PRODUCTS[0]!, { nowSeconds: 1_799_990_000 });
+    const maliciousMemoPayload = { ...bundle.payload, memo: '=HYPERLINK("https://evil.test","claim")' };
+    const auditPkg = buildSelectiveUivkAuditPackage(maliciousMemoPayload, {
+      paymentRef: '0x' + 'aa'.repeat(32),
+      receiverCommitment: '0x' + 'bb'.repeat(32),
+      uivkPallasMatch: true,
+      onChainStatus: 'Settled(PaymentProven)',
+      exportedAtUtc: '2026-12-26T00:00:00.000Z',
+    });
+    const auditJson = serializeSelectiveAuditJson(auditPkg);
+    expect(JSON.parse(auditJson).scope).toBe('single-order-isolated-zip32-uivk');
+    const auditCsv = serializeSelectiveAuditCsv(auditPkg);
+    expect(auditCsv).toContain(`"'=HYPERLINK(""https://evil.test"",""claim"")"`);
+    expect(auditCsv).toContain(bundle.payload.uivk ?? '');
+
+    // 3. /judges 1-click Run All button, 15s replay stepping, and Chain-56 light client slot
+    const judgesEl = mount(<JudgesPage />);
+    await flushEffects(4);
+    expect(judgesEl.querySelector('[data-testid="judge-run-all-btn"]')).toBeTruthy();
+    expect(judgesEl.querySelector('[data-testid="order1-replay-section"]')).toBeTruthy();
+    expect(judgesEl.querySelector('[data-testid="mainnet-lightclient-panel"]')).toBeTruthy();
+    expect(judgesEl.textContent).toContain('ShieldedPaymentVerifier.sol');
+
+    const step4Btn = judgesEl.querySelector('[data-testid="replay-step-btn-4"]') as HTMLButtonElement;
+    act(() => {
+      step4Btn.click();
+    });
+    expect(judgesEl.querySelector('[data-testid="replay-active-card"]')?.textContent).toContain(
+      'Settled(PaymentProven)',
+    );
+
+    // 4. VerifyPage renders selective UIVK export buttons
+    const url = buildVerifyPageUrl(bundle.payload);
+    const hash = url.slice(url.indexOf('#'));
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'offline stub' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })) as typeof fetch;
+    try {
+      window.location.hash = hash;
+      const verifyEl = mount(<VerifyPage />);
+      await flushEffects(12);
+      expect(verifyEl.querySelector('[data-testid="export-audit-json-btn"]')).toBeTruthy();
+      expect(verifyEl.querySelector('[data-testid="export-audit-csv-btn"]')).toBeTruthy();
+    } finally {
+      globalThis.fetch = origFetch;
+      window.location.hash = '';
+    }
   });
 });
 

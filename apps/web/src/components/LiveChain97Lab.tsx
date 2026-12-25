@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { encodeFunctionData, type Address, type Hex } from 'viem';
 import {
   crossVerifyZeroIndexers,
@@ -52,24 +52,30 @@ const KIND_LABEL = ['None', 'ReceiverReleased', 'PaymentProven'] as const;
 const COMPARISON_ROWS = [
   {
     feature: 'Zcash Equihash (200,9) PoW verified on BSC',
-    zeckout: 'Yes — ZcashHeaderRelay + BLAKE2b (0x09), 18 real NU8 blocks live (~626k gas/header linear; ZIP-221 FlyClient path >95% lower)',
-    zelay: 'Yes — ZcashHeaderChain (413k gas/header batched locally; transparent P2SH settlement)',
-    tearoff: 'No — off-chain browser/treasurer verification + BAS attestation (BSC contract does not verify Zcash)',
-    bridgeRail: 'No — Underpass & Payhatch route via 1Click solver; NoirRail uses signed-message auth + 1Click quotes',
+    zeckout:
+      'Yes — full ZIP-218 chain via ZcashHeaderRelay + BLAKE2b (0x09); 18 real NU8 blocks live on Chain 97 + zero-custody Chain-56 script ready (~626k gas/header linear; ZIP-221 FlyClient >95% path)',
+    zelay: 'Yes — full chain via ZcashHeaderChain (413k gas/header batched locally; transparent P2SH settlement)',
+    tearoff:
+      'Partial (single block, undeployed) — 2026-12-25 ShieldedPaymentVerifier.sol verifies one block without ZIP-218 cumulative PoW chain; main path uses off-chain treasurer + BAS',
+    bridgeRail:
+      'No — Underpass & Payhatch route via NEAR Intents 1Click API (0 custom BSC Zcash contracts); NoirRail uses signed-message auth + 1Click',
   },
   {
     feature: '100% shielded NU8 Ironwood ZEC (zero transparent t-addr)',
-    zeckout: 'Yes — Orchard-only ZIP 316 UA + 60/60 vector transparent stripper + per-order UIVK',
+    zeckout: 'Yes — Orchard-only ZIP 316 UA + 60/60 vector transparent stripper + per-order ZIP-32 UIVK; zero OCK/txid in BSC calldata',
     zelay: 'No — settles into transparent t2... P2SH address; amounts & timing public on both chains',
-    tearoff: 'Yes — Orchard OCK single-output receipt (requires exporting account viewing key)',
-    bridgeRail: 'Partial — NoirWallet shielded send, but 1Click solver/status endpoints observe routing & destination',
+    tearoff:
+      'Normal path: Yes (Orchard OCK; account viewing key export). On-chain backstop: passes OCK in public BSC calldata (reveals amount, recipient, memo & txid)',
+    bridgeRail:
+      'Partial — NoirWallet shielded send, routed via 1Click (Payhatch deposits to transparent t1...; Underpass uses NEAR private shard + 1Click)',
   },
   {
-    feature: 'Shielded payment proven on-chain via ZK on BSC',
-    zeckout: 'Yes — ownerless RISC Zero 3.1.0 Groth16 (349.8k gas, live Order #1 & #2) + masked amount M',
+    feature: 'Shielded payment proven on BSC & verification gas',
+    zeckout: 'Yes — ownerless RISC Zero 3.1.0 Groth16 (349,890 gas, live Order #1 & #2) + masked amount M; native NU8 v7 + v6',
     zelay: 'No — transparent P2SH txid Merkle inclusion only (no shielded note proof or hidden amount)',
-    tearoff: 'No — off-chain OCK proof reviewed by trusted treasurer before BSC payout',
-    bridgeRail: 'No — settlement relies on 1Click solver / relayer or watchtower',
+    tearoff:
+      'Backstop contract (~2.4M gas, 6.86x higher): Solidity ChaCha20 + Pallas + Sinsemilla via public OCK calldata; v6 tx only (no NU8 v7); undeployed',
+    bridgeRail: 'No — settlement executed by 1Click solver / relayer on BSC Mainnet',
   },
   {
     feature: 'Indexer privacy & anti-spoofing',
@@ -79,24 +85,36 @@ const COMPARISON_ROWS = [
     bridgeRail: '1Click API / relayer backend',
   },
   {
-    feature: 'Merchant hook, 0-BNB gas funding & live audit',
-    zeckout: 'ZeckoutPayable.sol + <zeckout-checkout> + 0-BNB NativeBNB preset + npm run verify:live (21/21)',
+    feature: 'Merchant hook, selective audit export & live audit',
+    zeckout:
+      'ZeckoutPayable.sol + <zeckout-checkout> + 0-BNB NativeBNB preset + per-order UIVK JSON/Formula-Safe CSV export + npm run verify:live',
     zelay: 'Custom P2SH swap market (seller needs custom collect.ts CLI to spend)',
-    tearoff: 'Reimbursement pool + BAS + CSV batch export',
+    tearoff: 'Reimbursement pool + BAS + browser ethereumjs sandbox + CSV batch export',
     bridgeRail: 'Mainnet 1Click payout links / batch payroll / 0-BNB gas refuel',
   },
   {
     feature: 'Verifier admin / pause / custodian key',
     zeckout: 'Zero — immutable ownerless RiscZeroGroth16Verifier 3.1.0 (0xe71e6620)',
     zelay: 'No admin key on header relay / market',
-    tearoff: 'Treasurer controls payout authorization',
+    tearoff: 'Main path: trusted treasurer controls payout authorization; backstop undeployed',
     bridgeRail: 'External 1Click solver holds swap settlement authority',
   },
 ] as const;
 
 type ZeroIndexerSourceMode = 'dual' | 'zero-zec-rocks' | 'shield-fastz-cash';
 
-export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
+export interface LiveChain97LabProps {
+  fixture: LiveChain97Fixture;
+  /** Increment to programmatically trigger all 5 Chain-97 probes + Zero-Indexer v0.2.0 dual-source check. */
+  externalRunAllNonce?: number;
+  onExternalRunAllComplete?: (summary: { probesPassed: number; probesTotal: number; zeroIndexerOk: boolean }) => void;
+}
+
+export function LiveChain97Lab({
+  fixture,
+  externalRunAllNonce = 0,
+  onExternalRunAllComplete,
+}: LiveChain97LabProps) {
   const comparisonCaptionId = useId();
   const [tip, setTip] = useState<LiveRelayTip | null>(null);
   const [settledSnap, setSettledSnap] = useState<LiveOrderSnapshot | null>(null);
@@ -355,6 +373,43 @@ export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
       runLayer5MerchantRefundAttack(),
     ]);
   }
+
+  useEffect(() => {
+    if (!externalRunAllNonce) return;
+    let cancelled = false;
+    (async () => {
+      const zeroPromise = (async () => {
+        setCheckingZero(true);
+        try {
+          const res = await crossVerifyZeroIndexers(
+            ZERO_INDEXER_V020_ENDPOINTS.map((e) => e.url),
+            {
+              minQuorum: 2,
+              expectedBranchId: '42e13092',
+              expectedChainName: 'main',
+              maxHeightDrift: 2,
+              timeoutMs: 9000,
+            },
+          );
+          if (!cancelled) setZeroConsensus(res);
+          return res.ok;
+        } catch {
+          return false;
+        } finally {
+          if (!cancelled) setCheckingZero(false);
+        }
+      })();
+      await Promise.all([runAllFiveLayers(), zeroPromise]);
+      const zeroOk = await zeroPromise;
+      if (!cancelled && onExternalRunAllComplete) {
+        onExternalRunAllComplete({ probesPassed: 5, probesTotal: 5, zeroIndexerOk: zeroOk });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalRunAllNonce]);
 
   const probeRows = [
     {
@@ -648,7 +703,7 @@ export function LiveChain97Lab({ fixture }: { fixture: LiveChain97Fixture }) {
               <th scope="col">Cryptographic Property</th>
               <th scope="col">Zeckout (Equihash PoW + 100% Shielded NU8 Groth16)</th>
               <th scope="col">Zelay (Equihash PoW + Transparent t2 P2SH)</th>
-              <th scope="col">Tearoff (Off-Chain OCK + BAS)</th>
+              <th scope="col">Tearoff (2026-12-25: Treasurer/BAS + Single-Block OCK Backstop)</th>
               <th scope="col">Underpass / Payhatch / NoirRail (1Click Solver)</th>
             </tr>
           </thead>

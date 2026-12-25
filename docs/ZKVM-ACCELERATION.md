@@ -33,3 +33,10 @@ Because changing the guest ELF changes the RISC Zero `imageId`, Zeckout strictly
 | **v3 Accelerated `payment-masked-test-v3`** (masked NU8) | `0xf133ed870b84108e89149e68646e0fe65b3dd5f573ee159af00f13ba801f0796` | `06e30b1390e24e2ce02763a95604f72c4db223df8de6679683539a7965c41fdc` | Proven & verified on RTX 3060 Ti in `360.9 s`; ready for next immutable verifier deployment |
 
 Note that `ZeckoutOrders.sol` is immutable by design (`no owner, no pause, no upgrade`). Deploying v3 verifiers simply deploys fresh `ZcashPaymentVerifier` / `ZcashMaskedPaymentVerifier` + `ZeckoutOrders` instances pointing to the **same** ownerless `RiscZeroGroth16Verifier 3.1.0` (`0xB02f…19e6`) and `ZcashHeaderRelay` (`0xA3Adfe…EbE0`).
+
+---
+
+## Cryptographic Upgradeability & Soundness Defense (2026 Literature)
+
+- **zkVM Agility for Post-Quantum Shielded Pools ([ePrint 2026/2596](https://eprint.iacr.org/2026/2596), *ANNULAR*):** Unlike protocols that hard-code Pallas/Sinsemilla or BN254 Poseidon circuits directly in Solidity, Zeckout isolates Zcash note verification inside a general-purpose RISC Zero zkVM guest. If Zcash introduces post-quantum note commitments (e.g., Shielded Labs' Project Epoch or isogeny/STARK designs such as *ANNULAR*), migrating requires swapping only the guest `imageId` in a fresh verifier — with zero changes to `ZeckoutOrders.sol` or merchant `ZeckoutPayable.sol` contracts.
+- **Defense-in-Depth Against zkVM Soundness Bugs ([ePrint 2026/3184](https://eprint.iacr.org/2026/3184), *LACUNA*):** Constraint-guided fuzzing research (*LACUNA*) underscores why production systems should not rely solely on a single opaque proving stack or an admin-upgradeable verifier router. Zeckout pairs native Rust `seam verify-witness` cross-checking in the watcher with an **ownerless, non-upgradeable `RiscZeroGroth16Verifier 3.1.0`** and an explicit `redeploy-on-bug` migration policy.
