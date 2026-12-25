@@ -13,7 +13,7 @@
 
 ## Deployment Scope & Honesty Labels
 - Escrow networks: BSC Testnet (chainId 97) and Zcash NU8 Testnet (branchId 0x42E13092). Escrow contracts are NOT externally audited and remain testnet-only.
-- Zero-custody BSC Mainnet (Chain 56) Zcash NU8 Light Client: read-only ZcashEquihash + ZcashHeaderRelay deploy & real Zcash Mainnet NU8 header verification script (`scripts/deploy-mainnet-lightclient.mjs`, zero user funds held) dry-run verified on an Anvil Chain-56 fork; live status tracked in `evidence/mainnet-lightclient.json`.
+- Zero-custody BSC Mainnet (Chain 56) Zcash NU8 Light Client: LIVE on BSC Mainnet (Chain 56, 2/2 Sourcify `match`, zero user funds held): `ZcashEquihash` `0x0476a9ff0108d5c92fb829a3735e80620a3064d4` + `ZcashHeaderRelay` `0xcf9249ea662cab371181fdc226b076b041c6f1ab`; 4 real consecutive Zcash Mainnet NU8 headers `#3,715,018..#3,715,021` verified on-chain via tx `0x92c226ebc2577417127278ace276ffbd80b59ab1b12e1b1ebc57ee500fd891bc` (`2,268,670 gas`, `chainWork 4,050,883,536,172`, tamper revert `0xb132f215`, total deploy+relay `0.000285 BNB`). Details in `evidence/mainnet-lightclient.json`.
 - NoirWallet integration status: Verified live through NoirWallet v2.3.1 payment request & transaction review screen (`@rhea-finance/zcash-wallet-adapter@0.2.14`, `Funding source: Shield`, `seam1:` memo) on https://zeckout.sidecoo.com/; upstream NoirWallet testnet RPC (`zcash-wallet-grpc-testnet.deltarpc.com`) returned HTTP 503 during the 2026-12-25 broadcast session, so no NoirWallet broadcast tx hash is claimed. On-chain Groth16 settlement is proven live via Chain-97 Order #1 (`ProofOnly`) and Order #2 (`PayerEnforceable`) from real Zcash NU8 shielded transactions.
 - Prover hardware: Normal merchant-online checkouts require 0 GPU (fast EIP-712 release, 48,954 avg gas). Emergency watcher-off force-settlement (`prove()`) requires an NVIDIA GPU (CUDA) or delegated prover; zero browser-side zkVM proving.
 - Verifier immutability: RiscZeroGroth16Verifier 3.1.0 is ownerless with zero admin/pause/upgrade keys (redeploy-on-bug policy).
@@ -53,7 +53,7 @@ Verifies live public endpoints (zero wallet, zero private key):
   - orderId: 0x57e89e3151c1ca9b695c0501a8d4f868f41222f3c2ee0b58e9c3b09d7cfcdafd
 
 ## Verified Engineering Scorecard
-- Live Chain-97 + Zero-Indexer audit (npm run verify:live): 22/22 PASS (incl. v3 8.62x ABI journal parity)
+- Live Chain-97 + Chain-56 + Zero-Indexer audit (npm run verify:live): 27/27 PASS (incl. v3 8.62x ABI journal parity & live BSC Mainnet Chain-56 Zcash NU8 Light Client)
 - Foundry smart contracts: 31/31 local (incl. ZeckoutPayable.sol + 2,048 invariant calls) + 5/5 BSC Testnet fork = 36/36 PASS
 - Mutation testing (contracts/scripts/run-mutations.py): 5/5 KILLED (100%)
 - Slither static analysis: 0 genuine vulnerabilities

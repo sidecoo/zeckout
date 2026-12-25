@@ -53,7 +53,7 @@ const COMPARISON_ROWS = [
   {
     feature: 'Zcash Equihash (200,9) PoW verified on BSC',
     zeckout:
-      'Yes — full ZIP-218 chain via ZcashHeaderRelay + BLAKE2b (0x09); 18 real NU8 blocks live on Chain 97 + zero-custody Chain-56 script ready (~626k gas/header linear; ZIP-221 FlyClient >95% path)',
+      'Yes — full ZIP-218 chain via ZcashHeaderRelay + BLAKE2b (0x09); LIVE on BSC Mainnet (Chain 56, 4 real Zcash Mainnet NU8 headers #3,715,018..#3,715,021) + 18 NU8 headers on Chain 97 (ZIP-221 FlyClient >95% path)',
     zelay: 'Yes — full chain via ZcashHeaderChain (413k gas/header batched locally; transparent P2SH settlement)',
     tearoff:
       'Partial (single block, undeployed) — 2026-12-25 ShieldedPaymentVerifier.sol verifies one block without ZIP-218 cumulative PoW chain; main path uses off-chain treasurer + BAS',

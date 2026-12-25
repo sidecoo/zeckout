@@ -275,7 +275,7 @@ export function JudgesPage() {
 
               <div className="code-card" style={{ marginBottom: '1.1rem', maxWidth: '620px' }}>
                 <div className="code-card__header">
-                  <span>One-Command Public Live Audit (22/22 PASS)</span>
+                  <span>One-Command Public Live Audit (27/27 PASS)</span>
                   <button
                     type="button"
                     className="btn btn--ghost-dark"
@@ -332,7 +332,7 @@ export function JudgesPage() {
             <aside className="hero-telemetry" aria-label="Verified live metrics">
               <div className="hero-telemetry__header">
                 <span>Live verify:live &amp; Test Metrics</span>
-                <span className="badge badge--jade">22/22 verify:live PASS</span>
+                <span className="badge badge--jade">27/27 verify:live PASS</span>
               </div>
               <div className="telemetry-grid">
                 <div className="telemetry-cell">

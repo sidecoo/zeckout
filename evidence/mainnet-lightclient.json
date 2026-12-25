@@ -1,25 +1,90 @@
 {
-  "deployed": false,
+  "deployed": true,
   "custody": "zero-custody-read-only",
   "chainId": 56,
   "network": "BSC Mainnet",
   "zcashNetwork": "Zcash Mainnet NU8 (0x42E13092)",
-  "dryRunVerifiedAtUtc": "2026-12-25T19:51:38.363Z",
-  "dryRunSummary": {
-    "forkRpc": "https://bsc-dataseed.binance.org",
-    "gasPriceGwei": 0.05,
-    "equihashGas": "349708",
-    "relayGas": "3091024",
-    "submitHeadersGas": "2292619",
-    "totalGas": "5733351",
-    "estimatedCostBnb": "0.000287",
-    "headersCount": 4,
-    "checkpointHeight": 3714979,
-    "verifiedTipHeight": 3714983,
-    "chainWork": "4026844086218",
-    "tamperRevertSelector": "0xb132f215"
+  "deployedAtUtc": "2026-12-25T20:00:49.337Z",
+  "gasPriceGwei": 0.05,
+  "totalGasUsed": "5709460",
+  "totalCostBnb": "0.000285",
+  "contracts": {
+    "ZcashEquihash": {
+      "address": "0x0476a9ff0108d5c92fb829a3735e80620a3064d4",
+      "deployTx": "0xa62d2697dc5b029ed107760bbcdcd89a9d8e91f82a09886b2ce09d5a96691618",
+      "gasUsed": "349708",
+      "bscscanUrl": "https://bscscan.com/address/0x0476a9ff0108d5c92fb829a3735e80620a3064d4",
+      "sourcifyUrl": "https://repo.sourcify.dev/56/0x0476a9ff0108d5c92fb829a3735e80620a3064d4"
+    },
+    "ZcashHeaderRelay": {
+      "address": "0xcf9249ea662cab371181fdc226b076b041c6f1ab",
+      "deployTx": "0xa1c176088e54d41e166edd8341c4a9637b02e3823534787068331f073772fadf",
+      "gasUsed": "3091082",
+      "bscscanUrl": "https://bscscan.com/address/0xcf9249ea662cab371181fdc226b076b041c6f1ab",
+      "sourcifyUrl": "https://repo.sourcify.dev/56/0xcf9249ea662cab371181fdc226b076b041c6f1ab"
+    }
   },
-  "contracts": null,
-  "submitHeadersTx": null,
-  "verifiedHeaders": []
+  "submitHeadersTx": {
+    "txHash": "0x92c226ebc2577417127278ace276ffbd80b59ab1b12e1b1ebc57ee500fd891bc",
+    "gasUsed": "2268670",
+    "bscscanUrl": "https://bscscan.com/tx/0x92c226ebc2577417127278ace276ffbd80b59ab1b12e1b1ebc57ee500fd891bc"
+  },
+  "checkpoint": {
+    "height": 3715017,
+    "hashInternal": "0x60aedf0d84014d2e96dcf640f2933f99bce6e14f9325650e94194f0000000000",
+    "hashDisplay": "00000000004f19940e6525934fe1e6bc993f93f240f6dc962e4d01840ddfae60"
+  },
+  "verifiedTip": {
+    "height": 3715021,
+    "hashInternal": "0xbcd1ec9b75737529b5dbd6fd7e1e03ae0ddcfd0e80b512ba0f572c0000000000",
+    "hashDisplay": "00000000002c570fba12b5800efddc0dae031e7efdd6dbb5297573759becd1bc",
+    "chainWork": "4050883536172"
+  },
+  "verifiedHeaders": [
+    {
+      "height": 3715018,
+      "hashInternal": "0xc6eae5b9781c7ce4ed9763052e176e1f5b71a6bb877606226723bf0000000000",
+      "hashDisplay": "0000000000bf236722067687bba6715b1f6e172e056397ede47c1c78b9e5eac6",
+      "prevHashInternal": "0x60aedf0d84014d2e96dcf640f2933f99bce6e14f9325650e94194f0000000000",
+      "time": 1798228522,
+      "bits": 469833129,
+      "bitsHex": "0x1c0115a9",
+      "merkleRoot": "0x62ce5dcdeaf4531a4c12c8e8725f2b0117920a7d709fe8e19ee944da6998b7ea",
+      "blockCommitments": "0xa83cc810b4d9bec3e262c77e1ef3c4ced3933f8ade98c3c86c6328b70e21f593"
+    },
+    {
+      "height": 3715019,
+      "hashInternal": "0xd841da1532d3a18880f1e61f80d1588ecc1a37d59999f4446c3e400000000000",
+      "hashDisplay": "0000000000403e6c44f49999d5371acc8e58d1801fe6f18088a1d33215da41d8",
+      "prevHashInternal": "0xc6eae5b9781c7ce4ed9763052e176e1f5b71a6bb877606226723bf0000000000",
+      "time": 1798228564,
+      "bits": 469833292,
+      "bitsHex": "0x1c01164c",
+      "merkleRoot": "0xfcf1c5f786dd4321fe02c987ace90cac5920100421881c843ebceb4c1cc7bf9b",
+      "blockCommitments": "0x2276cbd811b9a4fbd21e08a5c66e716a54d6192320630d078cf768d6c797d163"
+    },
+    {
+      "height": 3715020,
+      "hashInternal": "0x974adbb9274b80ebdf2148ef450b224cb11dda4d8c49059b1789f70000000000",
+      "hashDisplay": "0000000000f789179b05498c4dda1db14c220b45ef4821dfeb804b27b9db4a97",
+      "prevHashInternal": "0xd841da1532d3a18880f1e61f80d1588ecc1a37d59999f4446c3e400000000000",
+      "time": 1798228589,
+      "bits": 469833372,
+      "bitsHex": "0x1c01169c",
+      "merkleRoot": "0x815c9f869d61add7bbe98e73ef489abfda61125da43152d6bc95ba21d6884a19",
+      "blockCommitments": "0x8b571aea54859a94f34ab606bba586766d637397ba0d877b3e5e404fa44e4f65"
+    },
+    {
+      "height": 3715021,
+      "hashInternal": "0xbcd1ec9b75737529b5dbd6fd7e1e03ae0ddcfd0e80b512ba0f572c0000000000",
+      "hashDisplay": "00000000002c570fba12b5800efddc0dae031e7efdd6dbb5297573759becd1bc",
+      "prevHashInternal": "0x974adbb9274b80ebdf2148ef450b224cb11dda4d8c49059b1789f70000000000",
+      "time": 1798228616,
+      "bits": 469833010,
+      "bitsHex": "0x1c011532",
+      "merkleRoot": "0x87c876ff379d9621b3f89bd3375a00bbd1309cdb221534f6ab902db334934136",
+      "blockCommitments": "0xde22183f0839adb5879fd3476133fced1e9b825b8f572da079d127f373e27f18"
+    }
+  ],
+  "tamperRevertSelector": "0xb132f215"
 }
