@@ -187,5 +187,12 @@
     "ref": "github-actions-ci-3d416f1",
     "what": "v4 CI green (commit 3d416f1): Foundry 36/36 PASS (31 local + 5 live BSC Testnet fork) + 5/5 mutations KILLED, @zeckout/sdk 29/29 PASS (adapter@0.2.14 + 60/60 ZIP-316 vectors + Zero-Indexer v0.2.0 + orchard 0.17 WASM), @zeckout/watcher 13/13 PASS, apps/web 15/15 PASS + static Vite & <zeckout-checkout> build; /judges and /llms.txt live HTTP 200 on https://zeckout.sidecoo.com",
     "at": "2026-12-25T16:40:00Z"
+  },
+  {
+    "kind": "tx",
+    "chain": "cross-chain",
+    "ref": "0x04f2282dab6d7e38b001465ef3c048ce951b95871e2065d7055aae105cc4e31a",
+    "what": "Full 3-leg live NoirWallet v2.3.1 End-to-End Settlement (Order #4, 2026-12-26): (1) BSC Testnet Chain-97 ZeckoutOrders.open tx 0xffe7d9e7138ab358ded376c817d6116d57fd46e6e5ec7b961dbd64f44231a5c7 (block 150,644,280, orderId 0xc0083f2eda78221b3cf318b0e7d0554fc98e1317ff861a0c59399cd6fde48b05, paymentRef 0x5cf7b985dda9dfe223f37aa7cf096acc57369a9866613e9e47cd24c8a3099dd6, receiverCommitment 0x4e625fc57270984865b40fca17b3c448af7f4e09bbd0f91c354eba82cbe7c69d, 0.0001 tBNB escrow, 100,000 zat / 0.001 TAZ); (2) Real official NoirWallet v2.3.1 Chrome extension zcash_sendTransaction broadcast on https://zeckout.sidecoo.com/ (fundingSource: shielded, memo seam1:5cf7b985...99dd6) confirmed on Zcash NU8 Testnet at block #4,785,097 (txid 8514cf4ccc60e784e1002e8ad551dead95ceecb77bbfb8434ab56922ee71e724, v6 Overwintered, 9,166 B, branch 0x42E13092, voluntarily disclosed demo); verified via merchant UFVK trial decryption + native Rust seam verify-witness (ok: true, anchor #4,785,098); (3) Chain-97 ZeckoutOrders.release tx 0x04f2282dab6d7e38b001465ef3c048ce951b95871e2065d7055aae105cc4e31a (block 150,645,289, 57,106 gas) -> Settled(ReceiverReleased) delivering 0.0001 tBNB to payee 0x222200000000000000000000000000000000b07e",
+    "at": "2026-12-26T02:16:00Z"
   }
 ]

@@ -77,6 +77,9 @@ const EXPECTED = {
   order2Anchor: '0x1f769cb1e2dced985f25206ff5fe871474e45134f54f70b48ad6466b671b0000',
   order2Id: '0x78a71ca0d779b6e0409915c3b5ffe75e8b0041d502c0576858b2b3177dffdd84',
   order3Id: '0x57e89e3151c1ca9b695c0501a8d4f868f41222f3c2ee0b58e9c3b09d7cfcdafd',
+  order4Id: '0xc0083f2eda78221b3cf318b0e7d0554fc98e1317ff861a0c59399cd6fde48b05',
+  order4ReceiverCommitment: '0x4e625fc57270984865b40fca17b3c448af7f4e09bbd0f91c354eba82cbe7c69d',
+  order4Zatoshi: 100000n,
   journal1:
     '0x0000000000000000000000000000000000000000000000000000000000000002' +
     '0000000000000000000000000000000000000000000000000000000042e13092' +
@@ -512,6 +515,18 @@ async function checkOrder3ReplayDefense() {
       throw new Error(`Expected ReferenceMismatch (0x0a85dcc5), got ok=${res.ok} selector=${res.revertSelector}`);
     }
     pass('Cross-order replay blocked on-chain', 'reverted exact ReferenceMismatch(bytes32) 0x0a85dcc5');
+
+    const o4 = await callView(CONTRACTS.ZeckoutOrders, ORDERS_ABI, 'order', [EXPECTED.order4Id]);
+    assertEq(o4.status, 3, 'Order #4 status (Settled=3)');
+    assertEq(o4.settlementKind, 1, 'Order #4 settlementKind (ReceiverReleased=1)');
+    assertEq(o4.mode, 0, 'Order #4 mode (PayerEnforceable=0)');
+    assertEq(o4.masked, false, 'Order #4 masked (plain=false)');
+    assertEq(o4.zatoshiOrMask, EXPECTED.order4Zatoshi, 'Order #4 zatoshi (100000 zat / 0.001 TAZ)');
+    assertEq(o4.receiverCommitment.toLowerCase(), EXPECTED.order4ReceiverCommitment, 'Order #4 receiverCommitment');
+    pass(
+      'Live Order #4 NoirWallet v2.3.1 E2E Settled(ReceiverReleased)',
+      `PayerEnforceable · 100,000 zat (Zcash NU8 #4,785,097 v6) -> payee ${o4.payee}`,
+    );
   } catch (e) {
     fail('Order #3 cross-order replay check', e instanceof Error ? e.message : String(e));
   }

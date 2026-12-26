@@ -14,7 +14,7 @@
 ## Deployment Scope & Honesty Labels
 - Escrow networks: BSC Testnet (chainId 97) and Zcash NU8 Testnet (branchId 0x42E13092). Escrow contracts are NOT externally audited and remain testnet-only.
 - Zero-custody BSC Mainnet (Chain 56) Zcash NU8 Light Client: LIVE on BSC Mainnet (Chain 56, 2/2 Sourcify `match`, zero user funds held): `ZcashEquihash` `0x0476a9ff0108d5c92fb829a3735e80620a3064d4` + `ZcashHeaderRelay` `0xcf9249ea662cab371181fdc226b076b041c6f1ab`; 4 real consecutive Zcash Mainnet NU8 headers `#3,715,018..#3,715,021` verified on-chain via tx `0x92c226ebc2577417127278ace276ffbd80b59ab1b12e1b1ebc57ee500fd891bc` (`2,268,670 gas`, `chainWork 4,050,883,536,172`, tamper revert `0xb132f215`, total deploy+relay `0.000285 BNB`). Details in `evidence/mainnet-lightclient.json`.
-- NoirWallet integration status: Verified live through NoirWallet v2.3.1 payment request & transaction review screen (`@rhea-finance/zcash-wallet-adapter@0.2.14`, `Funding source: Shield`, `seam1:` memo) on https://zeckout.sidecoo.com/; upstream NoirWallet testnet RPC (`zcash-wallet-grpc-testnet.deltarpc.com`) returned HTTP 503 during the 2026-12-25 broadcast session, so no NoirWallet broadcast tx hash is claimed. On-chain Groth16 settlement is proven live via Chain-97 Order #1 (`ProofOnly`) and Order #2 (`PayerEnforceable`) from real Zcash NU8 shielded transactions.
+- NoirWallet integration status: Proven end-to-end live on Chain 97 (Order #4) with official SHA-256-verified NoirWallet v2.3.1 Chrome extension (`@rhea-finance/zcash-wallet-adapter@0.2.14`) on https://zeckout.sidecoo.com/: real `zcash_sendTransaction` (`fundingSource: shielded`, `0.001 TAZ`, `seam1:5cf7b985...99dd6`) confirmed at Zcash NU8 Testnet block `#4,785,097` (txid `8514cf4ccc60e784e1002e8ad551dead95ceecb77bbfb8434ab56922ee71e724`, `v6` Overwintered, `9,166 B`, `0x42E13092`), verified by merchant UFVK + native Rust `seam verify-witness` (`ok: true`, anchor `#4,785,098`), and settled on Chain 97 via `ZeckoutOrders.release()` (`0x04f2282d...e31a`, `57,106 gas`, `Settled(ReceiverReleased)`). Trustless on-chain Groth16 settlement is proven live via Chain-97 Order #1 (`ProofOnly`) and Order #2 (`PayerEnforceable`).
 - Prover hardware: Normal merchant-online checkouts require 0 GPU (fast EIP-712 release, 48,954 avg gas). Emergency watcher-off force-settlement (`prove()`) requires an NVIDIA GPU (CUDA) or delegated prover; zero browser-side zkVM proving.
 - Verifier immutability: RiscZeroGroth16Verifier 3.1.0 is ownerless with zero admin/pause/upgrade keys (redeploy-on-bug policy).
 
@@ -51,9 +51,14 @@ Verifies live public endpoints (zero wallet, zero private key):
   - prove tx (349,748 gas): 0xbec60bb102e6c126f3b089afe772fda872d7f251bd8780028942ba2ad3150416
 - Order #3 (ProofOnly, Open empty order for cross-order replay defense):
   - orderId: 0x57e89e3151c1ca9b695c0501a8d4f868f41222f3c2ee0b58e9c3b09d7cfcdafd
+- Order #4 (PayerEnforceable, Live NoirWallet v2.3.1 3-leg E2E settlement, Plain 100,000 zat / 0.001 TAZ -> 0.0001 tBNB):
+  - orderId: 0xc0083f2eda78221b3cf318b0e7d0554fc98e1317ff861a0c59399cd6fde48b05
+  - open tx: 0xffe7d9e7138ab358ded376c817d6116d57fd46e6e5ec7b961dbd64f44231a5c7 (block 150,644,280)
+  - NoirWallet v2.3.1 Zcash NU8 shielded tx: 8514cf4ccc60e784e1002e8ad551dead95ceecb77bbfb8434ab56922ee71e724 (mined #4,785,097, v6 9,166B, seam verify-witness ok:true at anchor #4,785,098)
+  - release tx: 0x04f2282dab6d7e38b001465ef3c048ce951b95871e2065d7055aae105cc4e31a (block 150,645,289, 57,106 gas, Settled ReceiverReleased)
 
 ## Verified Engineering Scorecard
-- Live Chain-97 + Chain-56 + Zero-Indexer audit (npm run verify:live): 27/27 PASS (incl. v3 8.62x ABI journal parity & live BSC Mainnet Chain-56 Zcash NU8 Light Client)
+- Live Chain-97 + Chain-56 + Zero-Indexer audit (npm run verify:live): 28/28 PASS (incl. v3 8.62x ABI journal parity, live NoirWallet v2.3.1 Order #4 Settled(ReceiverReleased), & live BSC Mainnet Chain-56 Zcash NU8 Light Client)
 - Foundry smart contracts: 31/31 local (incl. ZeckoutPayable.sol + 2,048 invariant calls) + 5/5 BSC Testnet fork = 36/36 PASS
 - Mutation testing (contracts/scripts/run-mutations.py): 5/5 KILLED (100%)
 - Slither static analysis: 0 genuine vulnerabilities

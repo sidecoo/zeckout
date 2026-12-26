@@ -275,7 +275,7 @@ export function JudgesPage() {
 
               <div className="code-card" style={{ marginBottom: '1.1rem', maxWidth: '620px' }}>
                 <div className="code-card__header">
-                  <span>One-Command Public Live Audit (27/27 PASS)</span>
+                  <span>One-Command Public Live Audit (28/28 PASS)</span>
                   <button
                     type="button"
                     className="btn btn--ghost-dark"
@@ -332,7 +332,7 @@ export function JudgesPage() {
             <aside className="hero-telemetry" aria-label="Verified live metrics">
               <div className="hero-telemetry__header">
                 <span>Live verify:live &amp; Test Metrics</span>
-                <span className="badge badge--jade">27/27 verify:live PASS</span>
+                <span className="badge badge--jade">28/28 verify:live PASS</span>
               </div>
               <div className="telemetry-grid">
                 <div className="telemetry-cell">
@@ -354,10 +354,12 @@ export function JudgesPage() {
                   </span>
                 </div>
                 <div className="telemetry-cell">
-                  <span className="telemetry-cell__label">NoirWallet v2.3.1 Status</span>
-                  <span className="telemetry-cell__value">Review Verified</span>
+                  <span className="telemetry-cell__label">NoirWallet v2.3.1 E2E</span>
+                  <span className="telemetry-cell__value telemetry-cell__value--jade">
+                    Live Broadcast Settled
+                  </span>
                   <span className="telemetry-cell__sub">
-                    Review screen verified (upstream testnet RPC 503); Order #1 &amp; #2 live
+                    Order #4: #4,785,097 (v6 NU8) → Settled · seam verify-witness ok
                   </span>
                 </div>
                 <div className="telemetry-cell">
